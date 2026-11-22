@@ -94,7 +94,8 @@ async function apiUploadFile(baseUrl, path, token, filename, text) {
 
 async function findKnowledgeId(baseUrl, token, kbName) {
   const list = await apiJson(baseUrl, "/api/v1/knowledge/", "GET", token);
-  const items = Array.isArray(list) ? list : (list.knowledge || []);
+  // v0.8.12 returns {items: [...], total: N}; older/other shapes fall back.
+  const items = Array.isArray(list) ? list : (list.items || list.knowledge || []);
   const match = items.find((k) => k.name === kbName);
   if (!match) {
     throw new Error(
@@ -128,7 +129,10 @@ $("submit").addEventListener("click", async () => {
     const kbId = await findKnowledgeId(baseUrl, token, kb);
 
     const filename = title.replace(/\s+/g, "_") + ".txt";
-    const fileResp = await apiUploadFile(baseUrl, "/api/v1/files/", token, filename, text);
+    // process_in_background=false makes Open WebUI extract the text content
+    // synchronously, so the file is ready to embed when we add it to the KB
+    // on the next call (otherwise "content is empty" - confirmed on v0.8.12).
+    const fileResp = await apiUploadFile(baseUrl, "/api/v1/files/?process=true&process_in_background=false", token, filename, text);
     const fileId = fileResp.id;
     if (!fileId) throw new Error(`File upload response had no id: ${JSON.stringify(fileResp)}`);
 
