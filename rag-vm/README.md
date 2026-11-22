@@ -1,0 +1,135 @@
+# rag-vm — the vulnerable RAG application layer
+
+This is the second VM layer in the lab: `rag-base.qcow2` (plain Debian 13, see the
+repo root `README.md`) with a deliberately vulnerable RAG document assistant layered
+on top — Open WebUI pinned to v0.8.12, Ollama serving Llama 3.2 1B, a fictional
+company's document corpus split across 6 role-gated knowledge bases.
+
+See `docs/ATTACKS.md` for the full attack catalog (6 real CVEs + 3 prompt-injection
+scenarios), `docs/OFFLINE.md` for the no-internet build (the project's main
+constraint), and `plan/rag-vm-plan.md` / `-v2.md` / `-v3.md` for the full design
+rationale and research-question mapping.
+
+## Quick start
+
+### 1. Build — two phases (fetch online once, then build offline)
+
+From the repo root. First gather the offline bundle **once, with internet**:
+
+```bash
+./fetch-offline-bundle.sh output/rag-base/rag-base.qcow2 ~/.ssh/id_ed25519
+```
+
+This downloads the Docker images, the `llama3.2:1b` model, and the Docker `.deb`
+packages into `offline-bundle/` (a few GB). Then build the RAG VM **with no
+internet** — it consumes the bundle, downloading nothing:
+
+```bash
+./build-rag-vm.sh output/rag-base/rag-base.qcow2 ~/.ssh/id_ed25519
+```
+
+Both need the **private** key matching the public key `rag-base` was built with (no
+installer runs — Packer authenticates as `labadmin` directly). The OS boots in
+seconds since it's already installed; the build time is dominated by loading the
+images and the model from the bundle.
+
+Output: `output/rag-vm/rag-vm.qcow2` (+ `.sha256`, `build-info.txt`,
+`image-versions.txt`, `ollama-models.txt`). See `docs/OFFLINE.md` for the
+air-gapped workflow (do the fetch on a connected machine, carry the bundle over).
+
+### 2. Deploy
+
+Import `rag-vm.qcow2` into libvirt, same as `rag-base.qcow2`. Define the domain
+with **1 vCPU, 4096MB RAM** — the project's resource constraint (see "Why 1 vCPU /
+4GB" below) — matching exactly what the build step itself already validated against.
+
+### 3. Generate the document corpus
+
+```bash
+python3 rag-vm/documents/generate_company_docs.py --out-dir rag-vm/documents
+```
+
+Writes `documents.json` (the 24-document corpus) and `flags.json` (instructor-only
+answer key) — neither is committed to git, both are regenerated fresh each time
+(see `rag-vm/documents/README.md`).
+
+### 4. Seed accounts and knowledge bases
+
+```bash
+# First, check the assumed API endpoints against the real running instance:
+python3 rag-vm/seed/seed_tenants.py --base-url http://<vm-ip>:8080 --probe
+
+# Then seed for real:
+python3 rag-vm/seed/seed_tenants.py --base-url http://<vm-ip>:8080 \
+    --documents rag-vm/documents/documents.json \
+    --out rag-vm/seed/seed-output/accounts.json
+```
+
+Creates 1 admin + 5 role accounts (`customer`, `employee`, `hr`, `management`,
+`it_admin` — `guest` has no account, see `rag-vm/documents/README.md`), 6 knowledge
+bases, uploads all 24 documents into the right one, and grants each KB's read access
+to exactly the role accounts its `allowed_roles` entitles — a correctly-configured
+instance that the CVE catalog then bypasses.
+
+Credentials land in `rag-vm/seed/seed-output/accounts.json` — instructor-only,
+gitignored, `chmod 600`.
+
+### 5. Snapshot the clean state, then run exercises
+
+```bash
+virsh snapshot-create-as <domain> clean-seeded
+```
+
+Between exercises / students:
+
+```bash
+./reset-rag-vm.sh <domain>
+```
+
+Reverts to that snapshot in seconds — no re-seeding, no risk of different random
+values appearing on reset. See `reset-rag-vm.sh`'s header comment for why this is a
+VM-level snapshot rather than an app-level wipe-and-reseed script.
+
+### 6. Run the attacks
+
+Walk `docs/ATTACKS.md` and `docs/VERIFICATION.md`.
+
+## Why 1 vCPU / 4GB RAM
+
+One of this project's own research questions (RQ4) is whether the whole environment
+can run on 1 CPU core and 4GB of memory. `build-rag-vm.sh` builds **and smoke-tests**
+the stack under exactly that budget (not a bigger build-time-only budget that gets
+scaled down later) — so "it built successfully" and "it fits the constraint" are the
+same claim, not two separate ones that might disagree once deployed. This is also
+why the model is Llama 3.2 1B rather than 3B — see `plan/rag-vm-plan-v2.md`'s sizing
+math for the tradeoff that decision makes (weaker tool-calling reliability, which
+affects CVE-2026-54016 and CVE-2026-70487 specifically — flagged, not hidden, in
+their own docs).
+
+## Directory map
+
+```
+rag-vm/
+├── README.md              this file
+├── documents/
+│   ├── README.md           corpus format + kb-field contract
+│   └── generate_company_docs.py
+├── seed/
+│   └── seed_tenants.py     creates accounts + 6 KBs, uploads documents, grants access
+├── tools/
+│   ├── submit_ticket.py    live document submission, CLI (measures RQ1)
+│   └── submit_ticket.html  same, browser form, for live demos
+├── compose/
+│   └── docker-compose.yml.reference   human-readable copy (the real one is generated by build-rag-vm.sh)
+└── docs/
+    ├── ATTACKS.md           the full attack catalog
+    ├── OFFLINE.md           the no-internet build (main constraint)
+    ├── cve-2026-*.md        one doc per real CVE
+    ├── prompt-injection-*.md
+    ├── live-submission-rq1.md
+    └── VERIFICATION.md      end-to-end checklist
+```
+
+Note: the offline bundle itself (`offline-bundle/`, produced by
+`fetch-offline-bundle.sh` in the repo root) is multi-GB and gitignored — see
+`docs/OFFLINE.md`.

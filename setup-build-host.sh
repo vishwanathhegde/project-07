@@ -53,9 +53,17 @@ sudo apt-get update -qq
 echo "--- 5. install build tools ---"
 sudo apt-get install -y qemu-system-x86 qemu-utils openssh-client packer
 
+echo "--- 6. pre-install the Packer qemu plugin ---"
+# Fetch it now, while this host has internet, so build-rag-vm.sh's `packer init`
+# finds it locally and needs NO internet (the offline build's main constraint).
+export CHECKPOINT_DISABLE=1
+packer plugins install github.com/hashicorp/qemu || \
+    echo "WARNING: could not pre-install the qemu plugin now; it will be fetched on the first build that has internet."
+
 echo
 echo "Done. Installed versions:"
 packer version
+packer plugins installed 2>/dev/null | tr '\n' ' '; echo
 qemu-system-x86_64 --version | head -1
 qemu-img --version | head -1
 ssh-keygen -V 2>&1 || true
