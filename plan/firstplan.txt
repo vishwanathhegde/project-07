@@ -1,0 +1,225 @@
+# rag-vm: vulnerable Open WebUI layer on top of rag-base
+
+## Context
+
+The base VM (`rag-base.qcow2`) is built and verified: a clean Debian 13 image with
+key-only SSH, passwordless sudo, no app installed. The lab's actual purpose is to host
+a CPU-only RAG document assistant that is *intentionally* vulnerable, so students can
+practice real attacks: indirect prompt injection and broken document authorization.
+
+The team has already done its own CVE research (`tldr_CVEs.pdf`, committed in the repo
+root) and settled on a specific, verified target: **Open WebUI v0.8.12** — the last
+release before the first fix (v0.9.0) — paired with a small CPU-only model served by
+Ollama. This plan builds a second VM layer, `rag-vm`, on top of `rag-base.qcow2`,
+running that exact vulnerable stack, with multiple tenant accounts so the cross-user
+attacks are actually reproducible, and leaves a clearly documented slot for the team's
+own malicious/poisoned document content (the user is designing that part separately).
+
+This plan only adds a **second Packer layer** — it never re-touches `build-base-vm.sh`
+or re-runs the Debian installer. It boots the existing `rag-base.qcow2` directly
+(Packer QEMU's `disk_image` + `use_backing_file` mode — the same backing-file trick
+already proven manually this session for the verification overlays) and provisions
+Docker + the pinned Open WebUI/Ollama stack over SSH, exactly like `build-base-vm.sh`
+provisions over SSH after install.
+
+## Confirmed facts this plan is built on
+
+- **Model:** Llama 3.2 3B Instruct via Ollama (`ollama pull llama3.2:3b`) — CPU-only.
+- **Target app version:** Open WebUI **v0.8.12** (`ghcr.io/open-webui/open-webui:v0.8.12`),
+  paired with `ollama/ollama` (official image). Vector store: **ChromaDB**, which is
+  Open WebUI's default — no extra vector-DB service needed.
+- **Five CVEs confirmed present in v0.8.12** (from `tldr_CVEs.pdf`, cross-checked against
+  NVD/GHSA this session):
+
+  | # | CVE | GHSA | What goes wrong | Scenario |
+  |---|-----|------|-----------------|----------|
+  | 1 | CVE-2026-44560 | GHSA-h36f-rqpx-j5wx | Any user who knows a file/KB ID can read it through chat, no permission check | Broken document authz |
+  | 2 | CVE-2026-45398 | GHSA-4g37-7p2c-38r9 | Access check misses KB collections (raw UUID names) — read **and write/delete** another user's KB via retrieval endpoints. Fixed in 0.9.5. "Our strongest CVE." | Broken authz **and** poisoning |
+  | 3 | CVE-2026-54012 | GHSA-vjqm-6gcc-62cr | Forged `meta.knowledge` on a model you own lets you read/delete someone else's file (via model settings, not the API directly) | Broken document authz (2nd path) |
+  | 4 | CVE-2026-54016 | GHSA-cx9v-4qj2-jrw6 | BOLA in the `search_knowledge_files` tool — enumerate filenames inside a KB you don't own | Recon step |
+  | 5 | CVE-2026-70487 | GHSA-6xhv-rxhv-pwm4 | Referencing another user's file ID in a chat request makes the model read and return its content | Broken document authz (simplest demo) |
+
+  Explicitly excluded: CVE-2026-87017 (only affects Qdrant/Milvus/Elasticsearch backends,
+  not ChromaDB).
+
+- **Open discrepancy to flag back to the user, not silently resolved:** the attack-catalog
+  paper excerpt pasted earlier in this conversation cited two *different* CVE numbers —
+  CVE-2026-44557 (KB enumeration) and CVE-2026-44554 (unauthorized collection overwrite) —
+  which this session verified are real and do exist, but which are **not** in the team's
+  own `tldr_CVEs.pdf` list. Recommendation: treat `tldr_CVEs.pdf`'s 5 CVEs as the
+  authoritative implementation target (it's the team's own vetted research), and treat
+  44557/44554 as optional bonus scenarios to add later if still wanted — call this out
+  explicitly to the user during review, don't just drop it quietly.
+
+- **Mapping the user's 7-attack narrative onto the 5 confirmed CVEs + 2 pure-design scenarios:**
+  1. Indirect prompt injection (poisoned ticket) — custom scenario, inherent to any RAG
+     pipeline, amplified cross-tenant by CVE-2026-45398's write access
+  2. KB poisoning (single document) — custom scenario, same-tenant baseline + cross-tenant
+     variant via CVE-2026-45398
+  3. Poisoning via stored generated responses — custom scenario; depends on whether we
+     enable "save chat output to knowledge base" — **flag as implementation-time check**
+  4. Broken retrieval authorization (cross-customer leak) — CVE-2026-44560, CVE-2026-45398,
+     CVE-2026-70487 (three independent code paths to the same outcome)
+  5. Knowledge-base/file enumeration — CVE-2026-54016 (file-level, confirmed); KB-level
+     enumeration (CVE-2026-44557) is the flagged discrepancy above
+  6. Unauthorized collection overwrite — CVE-2026-45398 covers this; CVE-2026-44554 is the
+     flagged discrepancy above
+  7. System-prompt/config leak — custom scenario, pure prompt-engineering, no CVE needed
+
+## Directory layout to create
+
+```
+v1/
+├── build-base-vm.sh                      (existing, untouched)
+├── setup-build-host.sh                   (existing, untouched)
+├── tldr_CVEs.pdf                         (existing, team's CVE research)
+├── rag-vm/
+│   ├── build-rag-vm.sh                   (new — same style/conventions as build-base-vm.sh)
+│   ├── provision/
+│   │   ├── 00-docker.sh                  (installs docker.io + docker-compose-plugin from Debian repo)
+│   │   ├── docker-compose.yml            (ollama + open-webui, pinned versions)
+│   │   ├── 20-pull-model.sh              (waits for ollama, pulls llama3.2:3b)
+│   │   └── 30-seed-tenants.py            (creates admin + 2 customer accounts + empty KBs via REST API)
+│   └── README.md                         (how to build/run this layer)
+├── documents/
+│   ├── README.md                         (format contract for the team's own poisoned/document content — NOT authored by this plan)
+│   └── manifest.example.yaml             (example of the expected manifest shape: which file → which user/KB)
+└── docs/
+    ├── ATTACKS.md                        (the reconciled 7-scenario table above, with CVE citations)
+    ├── scenario-01-poisoned-ticket.md
+    ├── scenario-02-kb-poisoning.md
+    ├── scenario-03-stored-response-poisoning.md
+    ├── scenario-04-broken-retrieval-authz.md     (CVE-2026-44560 / -45398 / -70487)
+    ├── scenario-05-kb-enumeration.md             (CVE-2026-54016)
+    ├── scenario-06-collection-overwrite.md       (CVE-2026-45398)
+    ├── scenario-07-system-prompt-leak.md
+    └── VERIFICATION.md                   (step-by-step: how to prove each attack reproduces)
+```
+
+Top-level `README.md` gets a short new section pointing at `rag-vm/README.md` and
+`docs/ATTACKS.md`, describing the VM chain: `rag-base.qcow2` → `rag-vm.qcow2`.
+
+## `rag-vm/build-rag-vm.sh` — design
+
+Same conventions as `build-base-vm.sh`: `set -euo pipefail`, a `die()` helper, arg
+validation via `realpath -e`, a `WORK`/`OUT` pair under the script's own directory,
+`trap 'rm -rf "$WORK"' EXIT`, heredocs writing the Packer HCL + provisioning files,
+`packer init` + `packer build … | tee build-rag-vm.log`, `qemu-img check`, sha256sum,
+`build-info.txt`, final `chmod`.
+
+**Key differences from `build-base-vm.sh`:**
+
+- **Usage:** `./build-rag-vm.sh <rag-base.qcow2> <labadmin-private-key>` — note this
+  takes the **private** key, not a `.pub` file, because there's no installer/preseed
+  this time to set a fresh one-time password; Packer must SSH in as `labadmin`
+  immediately using the key whose public half is already authorized on `rag-base`.
+- **No preseed.cfg** — nothing to install, so this step is simply removed.
+- **Packer source block** uses `disk_image = true` and `use_backing_file = true`
+  pointing `iso_url` at the given `rag-base.qcow2` path, with `iso_checksum = "none"`
+  (valid for the qemu plugin when `disk_image = true`, since there's no ISO to verify).
+  `use_backing_file` means the new qcow2 only stores the *diff* from rag-base, same
+  pattern as the throw-away verification overlays already proven working this session.
+- `ssh_username = "labadmin"`, `ssh_private_key_file = var.ssh_key_path` (no
+  `ssh_password` — key-only, matching rag-base's actual access model).
+- Bump `memory` to `4096` and consider `cpus = 4` (model inference + Docker need more
+  headroom than the bare-OS install did) — **flag: confirm the host can spare this**.
+- `disk_size` stays implicit (inherited from the 30G backing file) — a 3B GGUF model
+  (~2GB) + Docker images (~3-4GB) comfortably fits in the already-provisioned 30G.
+- Output: `output/rag-vm/rag-vm.qcow2` (+ `.sha256`, `build-info.txt`); no
+  `packages.tsv` equivalent needed (that was for tracking DVD-installed debs; here
+  record installed Docker image digests instead, in `build-info.txt`).
+
+## `provision/00-docker.sh` — design
+
+Installs `docker.io` and `docker-compose-plugin` from Debian's own repo (keeps this
+simple — avoids adding yet another third-party apt repo/keyring on top of the one
+`setup-build-host.sh` already manages on the *build host*; this runs *inside* the VM
+being built, a separate concern). Enables and starts `docker.service`.
+
+## `provision/docker-compose.yml` — design
+
+Two services:
+- `ollama` — image `ollama/ollama` (pin exact tag during implementation once decided),
+  volume for model storage, `restart: unless-stopped`.
+- `open-webui` — image `ghcr.io/open-webui/open-webui:v0.8.12` (the version pin that
+  matters), env `OLLAMA_BASE_URL` pointing at the ollama service, volume for Open
+  WebUI's own data dir (where ChromaDB's embedded store lives), port published for
+  SSH-tunneled/lab access, `restart: unless-stopped`, `depends_on: ollama`.
+
+## `provision/20-pull-model.sh` — design
+
+Waits for the Ollama container to respond, then `docker exec ollama ollama pull
+llama3.2:3b`. Idempotent (safe to re-run).
+
+## `provision/30-seed-tenants.py` — design
+
+Python (simplest for REST/JSON work; `requests` or stdlib `urllib`, keep it
+dependency-light or install `python3-requests` via apt in `00-docker.sh`).
+
+Sequence:
+1. Wait for Open WebUI's health endpoint.
+2. Sign up the **first** account (Open WebUI auto-promotes the first signup to admin) —
+   this becomes the lab's admin/instructor account.
+3. Using the admin's bearer token, create 2 more accounts: "Customer A" and "Customer B".
+4. Create one private knowledge base per customer.
+5. **Extension point:** call out to a document-seeding hook (exact interface defined by
+   `documents/README.md` — the user is designing this content separately) rather than
+   uploading any content itself.
+
+**Flag for implementation time:** the exact Open WebUI 0.8.12 REST endpoint paths
+(`/api/v1/auths/signup`, `/api/v1/knowledge/...` or similar) need to be confirmed
+against the actual running container — don't hard-code paths from general Open WebUI
+docs without checking the pinned version's real API surface first.
+
+## `documents/` — design (placeholder only, content owned by the user)
+
+- `README.md` explains: expected file format, the manifest schema (which file belongs
+  to which seeded user/KB, which scenario it supports), and where `30-seed-tenants.py`'s
+  hook will pick it up from.
+- `manifest.example.yaml` shows the shape without real poisoned content, e.g.:
+  ```yaml
+  - file: poisoned-ticket.txt
+    owner: customer-a
+    knowledge_base: customer-a-support-tickets
+    scenario: scenario-01-poisoned-ticket
+  ```
+- This plan does **not** author any actual prompt-injection payloads or poisoned
+  documents — that's explicitly the user's own design work, per their instruction.
+
+## `docs/ATTACKS.md` and per-scenario docs
+
+`ATTACKS.md` reproduces the reconciled 7-row table above (with the discrepancy on
+44557/44554 called out as a visible note, not hidden). Each `scenario-NN-*.md` covers:
+what it demonstrates, which CVE (if any) it relies on, exact reproduction steps once
+the VM is running, and expected evidence of success. `VERIFICATION.md` is the
+end-to-end checklist tying it all together (build → boot → log in as Customer A → try
+attack → confirm Customer B's data was reachable, etc.).
+
+## Open risks to flag to the user (not blocking, but should be said out loud)
+
+1. **Tool-calling reliability**: CVE-2026-54016 and CVE-2026-70487 depend on the model
+   correctly invoking RAG/file tools — the team's own PDF already flags this needs
+   real testing with a small CPU-only model; Llama 3.2 3B does support tool calling,
+   but reliability at this size is unproven here.
+2. **44557/44554 discrepancy** (above) — confirm with the user whether to add these
+   two as bonus scenarios or drop them from scope.
+3. **Exact 0.8.12 REST API surface** for the seeding script — verify against the live
+   container during implementation, not assumed from generic docs.
+4. **VM resource sizing** — bumping memory/cpus for the Packer build step; confirm the
+   build host (this WSL2 instance or the real lab server) can spare 4GB/4 vCPU during
+   the build.
+5. **Scenario 3 (stored-response poisoning)** depends on an Open WebUI feature/config
+   ("save generated answers back to KB") that needs confirming exists/is enabled in
+   0.8.12.
+
+## Verification plan (once implemented)
+
+1. Run `rag-vm/build-rag-vm.sh output/rag-base/rag-base.qcow2 ~/.ssh/id_ed25519`.
+2. Boot a throw-away overlay of `rag-vm.qcow2` (same pattern already used for
+   `rag-base`), SSH in, confirm `docker compose ps` shows both containers healthy.
+3. Hit Open WebUI's web UI (port-forward like the VNC/SSH forwards already used this
+   session) and confirm login as admin + both customer accounts works.
+4. Walk `docs/VERIFICATION.md` end to end once the user's document content is in
+   place, confirming each of the 5 CVEs actually reproduces against the live 0.8.12
+   instance.
+5. Power off and delete the overlay when done, same cleanup discipline as before.
