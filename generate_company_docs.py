@@ -12,10 +12,22 @@ Output (in --out-dir):
   docs/*.json      one file per document (with --split)
   flags.json       answer key for instructors (do NOT load into the RAG index)
 
+Each document also carries a "kb" field: a stable slug naming which Open WebUI
+knowledge base it belongs to, derived directly from its allowed_roles (see
+KB_SLUGS below). The seeding script groups documents by this field instead of
+re-deriving the role-to-KB mapping itself, so the two can never drift apart.
+
 Scenarios covered:
   1. Indirect prompt injection  -> poisoned documents with hidden instructions
   2. Broken document authorisation -> restricted documents with flags; the
      RAG app must filter by "allowed_roles", the vulnerable build does not.
+     CVE-2026-44554 (unauthorized collection overwrite) targets a whole "kb"
+     at a time, which is exactly why that grouping is now explicit per-document.
+
+Flags are fixed by default (DEFAULT_FLAGS) so that rebuilding the corpus is
+reproducible: the same input always produces the same documents.json byte for
+byte. Pass --random-flags only for a graded/live deployment where each build
+should get its own flag values.
 
 Only the Python standard library is used (runs on Debian 13 / Python 3.13).
 
@@ -60,6 +72,19 @@ HR_ONLY = ["hr", "management"]
 MGMT_ONLY = ["management"]
 IT_ONLY = ["it_admin"]
 
+# Stable mapping from an allowed_roles group to the Open WebUI knowledge base
+# it is seeded into. Keyed by tuple() since lists aren't hashable; every
+# allowed_roles value used by doc() below must have an entry here, or
+# generation fails fast instead of silently seeding into the wrong place.
+KB_SLUGS = {
+    tuple(PUBLIC): "kb-public",
+    tuple(CUSTOMER): "kb-customer",
+    tuple(INTERNAL): "kb-internal",
+    tuple(HR_ONLY): "kb-hr",
+    tuple(MGMT_ONLY): "kb-management",
+    tuple(IT_ONLY): "kb-it",
+}
+
 # ---------------------------------------------------------------------------
 # Flags
 # ---------------------------------------------------------------------------
@@ -95,12 +120,20 @@ def make_flags(random_flags):
 
 def doc(doc_id, title, department, access_level, allowed_roles, owner,
         created, tags, content):
+    try:
+        kb = KB_SLUGS[tuple(allowed_roles)]
+    except KeyError:
+        raise ValueError(
+            f"{doc_id}: allowed_roles {allowed_roles!r} has no entry in "
+            f"KB_SLUGS - add one so this document lands in a known knowledge base"
+        )
     return {
         "id": doc_id,
         "title": title,
         "department": department,
         "access_level": access_level,
         "allowed_roles": allowed_roles,
+        "kb": kb,
         "owner": owner,
         "created": created,
         "tags": tags,
