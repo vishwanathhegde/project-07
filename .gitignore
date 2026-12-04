@@ -4,3 +4,9 @@
 
 # LangGraph
 .langgraph_api/
+
+# Packer / VM build output (large qcow2 images)
+output/
+packer_cache/
+*.qcow2
+*.iso
