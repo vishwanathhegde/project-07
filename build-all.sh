@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the whole NETWORK milestone, in order:
+# Build and test the whole NETWORK milestone, in order:
 #   1. isolated libvirt network
-#   2. target VM image  (bare Debian 13)
+#   2. target VM image   (bare Debian 13)
 #   3. attacker VM image (Kali)
-# Then run: ./network/test-connectivity.sh
+#   4. connectivity test (Kali pings target on the isolated network)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -15,19 +15,18 @@ done
 virsh -c qemu:///system uri >/dev/null 2>&1 \
     || { echo "ERROR: cannot reach qemu:///system (add your user to group 'libvirt', then log in again)"; exit 1; }
 
-echo "==> [1/3] isolated network"
+echo "==> [1/4] isolated network"
 bash network/setup-network.sh
 
 # -force: rebuild even if output/<vm>/ already exists from an earlier build.
-echo "==> [2/3] target VM (Debian 13, 1 vCPU / 4 GB)"
+echo "==> [2/4] target VM (Debian 13, 1 vCPU / 4 GB)"
 packer init  target/rag.pkr.hcl
 packer build -force target/rag.pkr.hcl
 
-echo "==> [3/3] attacker VM (Kali)"
+echo "==> [3/4] attacker VM (Kali)"
 packer init  attacker/kali.pkr.hcl
 packer build -force attacker/kali.pkr.hcl
 
-echo
-echo "Done. Images:"
+echo "==> [4/4] connectivity test"
 ls -lh output/target/target.qcow2 output/kali/kali.qcow2
-echo "Next: ./network/test-connectivity.sh"
+bash network/test-connectivity.sh

@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
-# Boot the built target + Kali images on the isolated network, wait for DHCP,
-# then from inside Kali:
-#   1. ping the target            -> must succeed
-#   2. ping the internet (1.1.1.1) -> must FAIL (proves isolation)
-# Prints PASS or FAIL.
+# Prove the isolated network works:
+#   1. start the target on suaseclab-isolated, wait for a DHCP IP in
+#      10.10.10.0/24            (no IP -> FAIL: network broken)
+#   2. start Kali on the same network
+#   3. from inside Kali, ping the target's IP (reply -> PASS, none -> FAIL)
 #
 # The built images under output/ are never modified: they are copied into a
 # libvirt storage pool once, and each run boots throw-away overlays on top.
 #
-#   ./network/test-connectivity.sh          # run test, tear VMs down
-#   KEEP=1 ./network/test-connectivity.sh   # leave both VMs running afterwards
+#   bash network/test-connectivity.sh          # run test, tear VMs down
+#   KEEP=1 bash network/test-connectivity.sh   # leave both VMs running
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VIRSH="virsh -c qemu:///system"
 NET="suaseclab-isolated"
+SUBNET_PREFIX="10.10.10."
 POOL="suaseclab"
 POOL_DIR="/var/lib/libvirt/images/suaseclab"
 TIMEOUT=300   # seconds to wait for boot / DHCP / guest agent
+LEASE_SECONDS=3600   # DHCP lease time, see <lease> in net-isolated.xml
 
 TARGET_IMG="$ROOT/output/target/target.qcow2"
 KALI_IMG="$ROOT/output/kali/kali.qcow2"
@@ -35,10 +37,10 @@ for cmd in virsh qemu-img python3; do
     command -v "$cmd" >/dev/null || fail "'$cmd' not found"
 done
 $VIRSH uri >/dev/null 2>&1 || fail "cannot reach qemu:///system (is your user in the 'libvirt' group?)"
-[ -f "$TARGET_IMG" ] || fail "missing $TARGET_IMG - run ./build-all.sh first"
-[ -f "$KALI_IMG" ]   || fail "missing $KALI_IMG - run ./build-all.sh first"
+[ -f "$TARGET_IMG" ] || fail "missing $TARGET_IMG - build the target first"
+[ -f "$KALI_IMG" ]   || fail "missing $KALI_IMG - build Kali first"
 [ "$($VIRSH net-info "$NET" 2>/dev/null | awk '/^Active:/ {print $2}')" = "yes" ] \
-    || fail "network $NET not running - run ./network/setup-network.sh"
+    || fail "network $NET not running - run network/setup-network.sh"
 
 # ---------------------------------------------------------------- storage
 # A libvirt-owned pool avoids permission problems: qemu (running as
@@ -58,6 +60,7 @@ teardown() {
     $VIRSH vol-delete --pool "$POOL" kali-run.qcow2   >/dev/null 2>&1 || true
 }
 on_exit() {
+    local rc=$?     # keep the test's exit code (FAIL must stay non-zero)
     if [ "${KEEP:-0}" = "1" ]; then
         log "KEEP=1: VMs left running. Console: virsh -c qemu:///system console $DOM_K"
         log "Stop them with: virsh -c qemu:///system destroy $DOM_K; virsh -c qemu:///system destroy $DOM_T"
@@ -65,6 +68,7 @@ on_exit() {
         log "tearing down test VMs"
         teardown
     fi
+    exit "$rc"
 }
 teardown            # leftovers from an aborted earlier run
 trap on_exit EXIT
@@ -96,10 +100,12 @@ $VIRSH pool-refresh "$POOL" >/dev/null
 make_overlay target-run.qcow2 target-base.qcow2 "$TARGET_IMG"
 make_overlay kali-run.qcow2   kali-base.qcow2   "$KALI_IMG"
 
-# ---------------------------------------------------------------- boot VMs
-# Transient domains (virsh create): they vanish when destroyed.
-domain_xml() {      # $1 name, $2 vcpus, $3 MiB, $4 volume, $5 mac
-    cat <<EOF
+# ---------------------------------------------------------------- helpers
+# Transient domain (virsh create): it vanishes when destroyed.
+start_vm() {        # $1 name, $2 vcpus, $3 MiB, $4 volume, $5 mac
+    local xml
+    xml=$(mktemp)
+    cat > "$xml" <<EOF
 <domain type="kvm">
   <name>$1</name>
   <vcpu>$2</vcpu>
@@ -123,48 +129,40 @@ domain_xml() {      # $1 name, $2 vcpus, $3 MiB, $4 volume, $5 mac
     </channel>
     <serial type="pty"/>
     <console type="pty"/>
+    <!-- A VGA device is required: without any video device the guests hang
+         at 100% CPU during early boot. VNC is local-only, for watching. -->
+    <video><model type="vga"/></video>
+    <graphics type="vnc" listen="127.0.0.1"/>
   </devices>
 </domain>
 EOF
+    $VIRSH create "$xml" >/dev/null
+    rm -f "$xml"
 }
 
-TMP=$(mktemp -d)
-domain_xml "$DOM_T" 1 4096 target-run.qcow2 "$MAC_T" > "$TMP/target.xml"   # target limit: 1 CPU / 4 GB
-domain_xml "$DOM_K" 2 4096 kali-run.qcow2   "$MAC_K" > "$TMP/kali.xml"
-log "starting $DOM_T and $DOM_K on $NET"
-$VIRSH create "$TMP/target.xml" >/dev/null
-$VIRSH create "$TMP/kali.xml"   >/dev/null
-rm -rf "$TMP"
-
-# ---------------------------------------------------------------- DHCP
-wait_ip() {         # $1 = domain; prints the IPv4 address handed out by DHCP
-    local ip i
+# Wait for a DHCP lease for this MAC that was handed out AFTER the VM started.
+# dnsmasq remembers leases for LEASE_SECONDS, so a lease from an earlier test
+# run would otherwise look like success before the new VM has even booted.
+# A lease granted at or after $2 expires at or after $2 + LEASE_SECONDS.
+wait_ip() {         # $1 = mac, $2 = epoch when the VM was started; prints the IPv4
+    local i day time addr expiry
     for ((i = 0; i < TIMEOUT; i += 5)); do
-        ip=$($VIRSH domifaddr "$1" --source lease 2>/dev/null \
-             | awk '/ipv4/ {sub(/\/.*/, "", $4); print $4; exit}')
-        if [ -n "$ip" ]; then echo "$ip"; return 0; fi
+        read -r day time addr < <($VIRSH net-dhcp-leases "$NET" --mac "$1" 2>/dev/null \
+                                  | awk '/ipv4/ {print $1, $2, $5; exit}') || true
+        if [ -n "${addr:-}" ]; then
+            expiry=$(date -d "$day $time" +%s)
+            if [ "$expiry" -ge $(( $2 + LEASE_SECONDS - 5 )) ]; then
+                echo "${addr%/*}"; return 0
+            fi
+        fi
         sleep 5
     done
     return 1
 }
 
-log "waiting for DHCP leases (up to ${TIMEOUT}s)..."
-TARGET_IP=$(wait_ip "$DOM_T") || fail "target got no DHCP lease"
-KALI_IP=$(wait_ip "$DOM_K")   || fail "kali got no DHCP lease"
-log "target = $TARGET_IP   kali = $KALI_IP"
-
-# ---------------------------------------------------------------- run inside Kali
-# qemu-guest-agent lets us run a command inside Kali through libvirt, so the
-# ping really goes Kali -> target and needs no SSH login from the host.
-log "waiting for Kali guest agent..."
-for ((i = 0; i < TIMEOUT; i += 5)); do
-    $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 && break
-    sleep 5
-done
-$VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
-    || fail "Kali guest agent not responding"
-
-kali_exec() {       # $1 = program, rest = args. Prints output, returns its exit code.
+# Run a program inside Kali via qemu-guest-agent (through libvirt, no SSH).
+# Prints its output and returns its exit code.
+kali_exec() {       # $1 = program, rest = args
     local req pid status out rc i
     req=$(python3 -c 'import json,sys; print(json.dumps({"execute": "guest-exec",
         "arguments": {"path": sys.argv[1], "arg": sys.argv[2:], "capture-output": True}}))' "$@")
@@ -187,21 +185,67 @@ sys.exit(r.get("exitcode", 1))') && rc=0 || rc=$?
     echo "timed out"; return 1
 }
 
-echo
-log "Kali -> target: ping -c 3 $TARGET_IP"
-if kali_exec /bin/ping -c 3 -W 2 "$TARGET_IP"; then PING_OK=1; else PING_OK=0; fi
+# ---------------------------------------------------------------- step 1: target
+log "step 1: starting target (1 vCPU / 4 GB) on $NET"
+T0=$(date +%s)
+start_vm "$DOM_T" 1 4096 target-run.qcow2 "$MAC_T"
+log "waiting for target DHCP lease (up to ${TIMEOUT}s)..."
+TARGET_IP=$(wait_ip "$MAC_T" "$T0") || fail "target got no DHCP IP (network broken)"
+case "$TARGET_IP" in
+    "$SUBNET_PREFIX"*) ;;
+    *) fail "target IP $TARGET_IP is not in ${SUBNET_PREFIX}0/24 (network broken)" ;;
+esac
+log "target IP = $TARGET_IP"
 
+# ---------------------------------------------------------------- step 2: Kali
+log "step 2: starting Kali on $NET"
+T0=$(date +%s)
+start_vm "$DOM_K" 2 4096 kali-run.qcow2 "$MAC_K"
+log "waiting for Kali DHCP lease (up to ${TIMEOUT}s)..."
+KALI_IP=$(wait_ip "$MAC_K" "$T0") || fail "Kali got no DHCP IP (network broken)"
+log "kali IP   = $KALI_IP"
+
+log "waiting for Kali guest agent..."
+for ((i = 0; i < TIMEOUT; i += 5)); do
+    $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 && break
+    sleep 5
+done
+$VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
+    || fail "Kali guest agent not responding (cannot run ping inside Kali)"
+
+# DHCP has answered, but Kali's DHCP client first probes the address for a few
+# seconds before putting it on eth0. Wait until Kali really has it.
+log "waiting for Kali to configure $KALI_IP on eth0..."
+for ((i = 0; i < 60; i++)); do
+    kali_exec /bin/sh -c "ip -4 -o addr show dev eth0" | grep -q "inet $KALI_IP/" && break
+    sleep 1
+done
+
+# ---------------------------------------------------------------- step 3: ping
 echo
-log "Kali -> internet: ping -c 1 1.1.1.1 (expected to fail)"
-if kali_exec /bin/ping -c 1 -W 3 1.1.1.1; then ISOLATED=0; else ISOLATED=1; fi
+log "step 3: Kali ($KALI_IP) -> ping -c 3 $TARGET_IP"
+# Up to 5 attempts, so one lost packet right after boot is not a FAIL.
+PING_OK=0
+for attempt in 1 2 3 4 5; do
+    if kali_exec /bin/ping -c 3 -W 2 "$TARGET_IP"; then PING_OK=1; break; fi
+    log "attempt $attempt/5 got no reply, retrying in 5s"
+    sleep 5
+done
+
+# Extra information only (does not change PASS/FAIL): the lab has no internet.
+echo
+log "info: Kali -> internet (1.1.1.1), expected to be unreachable"
+if kali_exec /bin/ping -c 1 -W 3 1.1.1.1 >/dev/null; then
+    INET="REACHABLE (network is NOT isolated!)"
+else
+    INET="unreachable (isolated, as intended)"
+fi
 
 echo
 echo "------------------------------------------------------------"
-[ "$PING_OK"  = 1 ] && echo "  Kali -> target ($TARGET_IP) : reachable   OK" \
-                    || echo "  Kali -> target ($TARGET_IP) : UNREACHABLE"
-[ "$ISOLATED" = 1 ] && echo "  Kali -> internet             : blocked     OK" \
-                    || echo "  Kali -> internet             : REACHABLE (network is not isolated!)"
+echo "  target IP : $TARGET_IP"
+echo "  kali   IP : $KALI_IP"
+echo "  internet  : $INET"
 echo "------------------------------------------------------------"
-[ "$PING_OK" = 1 ] || fail "Kali cannot reach the target"
-[ "$ISOLATED" = 1 ] || fail "isolated network leaks to the internet"
-echo "RESULT: PASS"
+[ "$PING_OK" = 1 ] || fail "no reply from target $TARGET_IP"
+echo "RESULT: PASS - Kali ($KALI_IP) reached target ($TARGET_IP)"

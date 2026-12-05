@@ -1,4 +1,4 @@
-# Target VM: BARE Debian 13 (trixie), 1 vCPU / 4 GB RAM, SSH only.
+# Target VM: BARE Debian 13 (trixie), 1 vCPU / 4 GB RAM, SSH + ping only.
 #
 # Build network: Packer's built-in QEMU user-mode NAT (internet via the host).
 # Run network:   the finished qcow2 is attached to the isolated libvirt
@@ -76,11 +76,14 @@ build {
   sources = ["source.qemu.target"]
 
   # Nothing installed on purpose: this milestone wants a bare target.
-  # Only a sanity check that the build really produced what we expect.
+  # Only a sanity check that the build really produced what we expect
+  # (fails the build if eth0, sshd or ping is missing).
   provisioner "shell" {
     inline = [
       "echo \"[target] $(hostname) / $(nproc) vCPU / $(free -m | awk '/Mem:/ {print $2}') MiB\"",
       "ip -brief addr show eth0",
+      "systemctl is-enabled ssh",
+      "ping -c 1 127.0.0.1",
     ]
   }
 }
