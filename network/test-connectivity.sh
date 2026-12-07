@@ -21,8 +21,8 @@ POOL_DIR="/var/lib/libvirt/images/suaseclab"
 TIMEOUT=300   # seconds to wait for boot / DHCP / guest agent
 LEASE_SECONDS=3600   # DHCP lease time, see <lease> in net-isolated.xml
 
-TARGET_IMG="$ROOT/output/target/target.qcow2"
-KALI_IMG="$ROOT/output/kali/kali.qcow2"
+TARGET_IMG="$ROOT/target/output/target.qcow2"
+KALI_IMG="$ROOT/attacker/output/kali.qcow2"
 DOM_T="suas-test-target"
 DOM_K="suas-test-kali"
 # Fixed MACs -> fixed DHCP leases, see network/net-isolated.xml

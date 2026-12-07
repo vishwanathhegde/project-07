@@ -1,101 +1,66 @@
-# Host setup: replicate the lab on another PC
+# Host setup: replicate the lab on another PC, with no internet
 
-This takes a fresh **Debian 13 (trixie)** machine to the point where
-`bash build-all.sh` works. All the steps are automated in
-[`setup-host.sh`](setup-host.sh). This page explains what that script does, so
-you can also run the steps by hand.
+Every step is a script. Internet is needed exactly once, by
+[`fetch-offline.sh`](fetch-offline.sh), on any online Debian 13 machine. The
+lab machine itself needs **no internet**: [`setup-host.sh`](setup-host.sh) and
+[`build-all.sh`](build-all.sh) install and build only from the downloaded
+`offline/` folders.
 
-## Requirements
+## Requirements of the lab machine
 
-- A 64-bit Intel or AMD CPU with hardware virtualization (VT-x / AMD-V) turned
-  on in the BIOS/UEFI. If the Debian 13 host is itself a VM, nested
-  virtualization must be on for it.
-- At least 8 GB RAM for Debian. The target (4 GB) and Kali (4 GB) run at the
-  same time during the test, but only touch the memory they actually use.
-- About 30 GB free disk, plus internet access for the build.
+- Debian 13 (trixie), amd64, with `systemd` as init (the Debian default).
+- A CPU with hardware virtualization (VT-x / AMD-V) turned on in the
+  BIOS/UEFI. If the Debian host is itself a VM, nested virtualization must be
+  on for it.
+- At least 8 GB RAM, about 40 GB free disk.
 - A normal user with `sudo`.
-- `systemd` as init. That's the Debian default; check with `cat /proc/1/comm`,
-  which should print `systemd`.
 
-## Quick way: one script
+## The three commands
 
 ```bash
-git clone <repo-url> project-07 && cd project-07
-sudo bash setup-host.sh
-# log out and back in (or reboot) so the new groups apply
-bash build-all.sh
+# 1. ONCE, on any ONLINE Debian 13 machine (can be the lab machine itself):
+sudo bash fetch-offline.sh
+
+# 2. Copy the whole repo folder, INCLUDING offline/, target/offline/ and
+#    attacker/offline/, to the lab machine (USB disk, network share, ...).
+
+# 3. On the lab machine, no internet needed:
+sudo bash setup-host.sh          # then log out and back in (new groups)
+bash build-all.sh                # ends with RESULT: PASS
 ```
 
-`setup-host.sh` is safe to re-run. It prints `Host ready.` at the end, or
-stops with an `ERROR:` line that says what's missing.
+## What fetch-offline.sh downloads (the only internet step)
 
-## What the script does (manual equivalent)
+| Downloaded to | What | Why |
+|---|---|---|
+| `target/offline/iso/` | `debian-13.8.0-amd64-netinst.iso` (sha256 pinned) | The target installs from it; it contains openssh-server, iputils-ping and sudo |
+| `attacker/offline/iso/` | `kali-linux-2026.3-installer-amd64.iso`, the full installer (sha256 pinned) | Kali installs from it, tools included; the netinst ISO would need internet |
+| `offline/debs/` | QEMU, libvirt, dnsmasq, python3, … **with every dependency**, plus a `Packages` index | `setup-host.sh` installs from this local apt repo |
+| `offline/bin/packer` | Packer 1.16.3 (checksum from HashiCorp verified) | The build tool |
+| `offline/packer-plugins/` | Packer QEMU plugin | Packer needs it to drive QEMU |
+| `*/offline/SHA256SUMS` | checksums of every downloaded file | To check a copied bundle |
 
-### 1. Packages: QEMU/KVM, libvirt, helpers
+It also checks that each ISO really contains every package its VM installs,
+so a missing package fails here, online, not later during an offline build.
+Re-running it keeps files that are already present and correct.
 
-```bash
-sudo apt-get update
-sudo apt-get install -y --no-install-recommends \
-    qemu-system-x86 qemu-utils \
-    libvirt-daemon-system libvirt-clients dnsmasq-base \
-    python3 kmod procps iproute2 \
-    git rsync curl wget gpg ca-certificates
-```
+## What setup-host.sh does (offline)
 
-| Package | Why |
-|---|---|
-| `qemu-system-x86`, `qemu-utils` | the hypervisor (QEMU + KVM) and `qemu-img` |
-| `libvirt-daemon-system`, `libvirt-clients` | libvirtd and `virsh` for the network and test VMs |
-| `dnsmasq-base` | DHCP server libvirt runs on the isolated network |
-| `python3` | used by the test to parse guest-agent JSON |
-| `kmod`, `procps`, `iproute2` | `modprobe`, `ps`, `ip` (missing on very minimal Debian images) |
-| `git rsync curl wget gpg ca-certificates` | fetching the repo and Packer |
+1. **Packages:** installs `qemu-system-x86`, `qemu-utils`,
+   `libvirt-daemon-system`, `libvirt-clients`, `dnsmasq-base`, `python3`,
+   `kmod`, `procps`, `iproute2`, `rsync`, `sudo` from `offline/debs/`. apt is
+   given its own sources list and package lists, so it sees only the bundle and
+   never contacts a mirror.
+2. **KVM:** loads `kvm_intel` or `kvm_amd`, makes it load at every boot
+   (`/etc/modules-load.d/suaseclab-kvm.conf`), and makes sure `/dev/kvm` is
+   `root:kvm 0660` (adds `/etc/udev/rules.d/65-suaseclab-kvm.rules` if udev
+   didn't).
+3. **Packer:** copies `offline/bin/packer` to `/usr/local/bin/packer`.
+4. **libvirt:** `systemctl enable --now libvirtd`.
+5. **Groups:** adds your user to `libvirt` (use `virsh -c qemu:///system`
+   without sudo) and `kvm` (Packer uses `/dev/kvm`).
 
-### 2. KVM kernel module and `/dev/kvm`
-
-```bash
-grep -qw vmx /proc/cpuinfo && M=kvm_intel || M=kvm_amd
-sudo modprobe $M
-echo $M | sudo tee /etc/modules-load.d/suaseclab-kvm.conf      # load at every boot
-# Packer runs QEMU as your user, so /dev/kvm must be group kvm, mode 0660:
-echo 'KERNEL=="kvm", GROUP="kvm", MODE="0660"' | sudo tee /etc/udev/rules.d/65-suaseclab-kvm.rules
-sudo chgrp kvm /dev/kvm && sudo chmod 0660 /dev/kvm
-ls -l /dev/kvm        # expect: crw-rw---- 1 root kvm ...
-```
-
-The script writes the udev rule only if udev didn't already set `root:kvm 0660`.
-On a normal Debian install udev does it on its own.
-
-### 3. Packer (from HashiCorp's apt repo)
-
-```bash
-curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp.gpg
-echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $(. /etc/os-release; echo $VERSION_CODENAME) main" \
-  | sudo tee /etc/apt/sources.list.d/hashicorp.list
-sudo apt-get update && sudo apt-get install -y packer
-```
-
-If HashiCorp has no repo for `trixie` yet, the script uses `bookworm` instead.
-Packer is a single static binary, so that works.
-
-The QEMU plugin for Packer is downloaded on first use by `packer init`, which
-`build-all.sh` runs. It goes to `~/.config/packer/plugins/`.
-
-### 4. libvirt daemon
-
-```bash
-sudo systemctl enable --now libvirtd
-```
-
-### 5. Groups
-
-```bash
-sudo usermod -aG libvirt,kvm "$USER"
-# log out and back in
-```
-
-- `kvm` lets Packer use `/dev/kvm`.
-- `libvirt` lets you use `virsh -c qemu:///system` without sudo.
+Safe to re-run: everything already done is left as it is.
 
 ## Check the host is ready
 
@@ -104,21 +69,19 @@ ls -l /dev/kvm                          # crw-rw---- root kvm
 id | grep -o -E 'libvirt|kvm'           # both listed
 systemctl is-active libvirtd            # active
 virsh -c qemu:///system uri             # qemu:///system
-packer version                          # Packer v1.x
+packer version                          # Packer v1.16.3
 ```
 
-Then go on with [RUN-TESTS.md](RUN-TESTS.md): `bash build-all.sh`, then
-`bash network/test-connectivity.sh`.
+Then continue with [RUN-TESTS.md](RUN-TESTS.md).
 
 ## Where things are stored
 
-Everything goes inside the repo folder or your home directory on the Debian
-host:
+Everything stays inside the repo folder, next to what uses it, plus the
+system packages:
 
 | What | Where |
 |---|---|
-| apt packages | `/var/cache/apt` |
-| Packer QEMU plugin | `~/.config/packer/plugins/` |
-| downloaded ISOs | `~/.cache/packer/` (override with `PACKER_CACHE_DIR=...`) |
-| built images | `<repo>/output/target/target.qcow2`, `<repo>/output/kali/kali.qcow2` |
+| downloaded host packages, Packer, plugin | `offline/` |
+| Debian ISO, built target image | `target/offline/iso/`, `target/output/target.qcow2` |
+| Kali ISO, built Kali image | `attacker/offline/iso/`, `attacker/output/kali.qcow2` |
 | test copies of the images | libvirt pool `suaseclab` at `/var/lib/libvirt/images/suaseclab/` |

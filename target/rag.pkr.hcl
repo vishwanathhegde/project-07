@@ -1,11 +1,15 @@
 # Target VM: BARE Debian 13 (trixie), 1 vCPU / 4 GB RAM, SSH + ping only.
 #
-# Build network: Packer's built-in QEMU user-mode NAT (internet via the host).
+# OFFLINE: installs only from the local ISO in target/offline/iso/
+# (downloaded once by fetch-offline.sh). No internet is used.
+#
+# Build network: Packer's built-in QEMU user-mode NAT (only for the preseed
+#                HTTP server and Packer's SSH login; no internet needed).
 # Run network:   the finished qcow2 is attached to the isolated libvirt
 #                network "suaseclab-isolated" (see network/).
+# Output:        target/output/target.qcow2
 #
-#   packer init  target/rag.pkr.hcl
-#   packer build target/rag.pkr.hcl
+#   packer build target/rag.pkr.hcl      (build-all.sh does this)
 
 packer {
   required_plugins {
@@ -16,14 +20,11 @@ packer {
   }
 }
 
-# Pinned Debian 13.8.0 netinst. The second URL is where Debian moves the image
-# once a newer point release comes out, so the build keeps working.
-variable "iso_urls" {
-  type = list(string)
-  default = [
-    "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
-    "https://cdimage.debian.org/cdimage/archive/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso",
-  ]
+# Pinned Debian 13.8.0 netinst, local copy (contains openssh-server,
+# iputils-ping and sudo, so no mirror is needed).
+variable "iso_file" {
+  type    = string
+  default = "debian-13.8.0-amd64-netinst.iso"
 }
 
 variable "iso_checksum" {
@@ -38,10 +39,10 @@ locals {
 }
 
 source "qemu" "target" {
-  iso_urls     = var.iso_urls
+  iso_url      = "${path.root}/offline/iso/${var.iso_file}"
   iso_checksum = var.iso_checksum
 
-  output_directory = "${path.root}/../output/target"
+  output_directory = "${path.root}/output"
   vm_name          = "target.qcow2"
   format           = "qcow2"
   disk_size        = "20G"

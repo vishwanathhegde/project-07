@@ -1,26 +1,38 @@
 #!/usr/bin/env bash
-# One-time preparation of a Debian 13 host for this lab:
-#   KVM kernel module, QEMU, libvirt, Packer, and group membership.
+# One-time preparation of a Debian 13 host for this lab, fully OFFLINE:
+# QEMU/KVM, libvirt, Packer, KVM module and groups - all installed from the
+# local bundle in offline/ (created once by fetch-offline.sh). Nothing is
+# downloaded.
 #
 #   sudo bash setup-host.sh
 #
 # Safe to re-run. Log out and back in afterwards so the new groups apply.
 set -euo pipefail
+cd "$(dirname "$0")"
+OFF="$PWD/offline"
 
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0"; exit 1; }
 LAB_USER="${SUDO_USER:-${LAB_USER:-}}"
 [ -n "$LAB_USER" ] && [ "$LAB_USER" != root ] \
     || { echo "run via sudo from your normal user (or set LAB_USER=<name>)"; exit 1; }
+[ -f "$OFF/debs/Packages" ] && [ -x "$OFF/bin/packer" ] \
+    || { echo "ERROR: offline bundle missing - run 'sudo bash fetch-offline.sh' once on an online machine"; exit 1; }
 
+HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
+           dnsmasq-base python3 kmod procps iproute2 rsync sudo"
+
+echo "==> [1/5] packages from the local bundle (no internet)"
+# apt sees ONLY the bundle: its own sources list and its own package lists,
+# so it never tries to reach a mirror.
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/lists/partial"
+echo "deb [trusted=yes] file:$OFF/debs ./" > "$TMP/sources.list"
+APT=(-o Dir::Etc::sourcelist="$TMP/sources.list" -o Dir::Etc::sourceparts=-
+     -o Dir::State::Lists="$TMP/lists" -o APT::Sandbox::User=root)
 export DEBIAN_FRONTEND=noninteractive
-
-echo "==> [1/5] base packages: QEMU/KVM, libvirt, tools"
-apt-get update
-apt-get install -y --no-install-recommends \
-    qemu-system-x86 qemu-utils \
-    libvirt-daemon-system libvirt-clients dnsmasq-base \
-    python3 kmod procps iproute2 \
-    git rsync curl wget gpg ca-certificates
+apt-get "${APT[@]}" update
+apt-get "${APT[@]}" install -y --no-install-recommends $HOST_PKGS
 
 echo "==> [2/5] KVM kernel module"
 if grep -qw vmx /proc/cpuinfo; then KVM_MOD=kvm_intel
@@ -40,19 +52,8 @@ if [ "$(stat -c %G:%a /dev/kvm)" != "kvm:660" ]; then
 fi
 ls -l /dev/kvm
 
-echo "==> [3/5] Packer (HashiCorp apt repo)"
-if ! command -v packer >/dev/null; then
-    CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
-    # Fall back to bookworm if HashiCorp has no repo for this release yet
-    # (packer is a static binary, the bookworm package works on trixie).
-    curl -fsI "https://apt.releases.hashicorp.com/dists/$CODENAME/Release" >/dev/null || CODENAME=bookworm
-    curl -fsSL https://apt.releases.hashicorp.com/gpg \
-        | gpg --dearmor --yes -o /usr/share/keyrings/hashicorp.gpg
-    echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $CODENAME main" \
-        > /etc/apt/sources.list.d/hashicorp.list
-    apt-get update
-    apt-get install -y packer
-fi
+echo "==> [3/5] Packer (from the bundle)"
+install -m 0755 "$OFF/bin/packer" /usr/local/bin/packer
 packer version
 
 echo "==> [4/5] libvirt daemon"

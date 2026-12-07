@@ -1,11 +1,16 @@
-# Attacker VM: Kali Linux from the official Kali netinst ISO.
+# Attacker VM: Kali Linux from the official Kali full installer ISO.
 #
-# Build network: Packer's built-in QEMU user-mode NAT (internet via the host).
+# OFFLINE: installs only from the local ISO in attacker/offline/iso/
+# (downloaded once by fetch-offline.sh); the tools come from the same ISO.
+# No internet is used.
+#
+# Build network: Packer's built-in QEMU user-mode NAT (only for the preseed
+#                HTTP server and Packer's SSH login; no internet needed).
 # Run network:   the finished qcow2 is attached to the isolated libvirt
 #                network "suaseclab-isolated" (see network/).
+# Output:        attacker/output/kali.qcow2
 #
-#   packer init  attacker/kali.pkr.hcl
-#   packer build attacker/kali.pkr.hcl
+#   packer build attacker/kali.pkr.hcl   (build-all.sh does this)
 
 packer {
   required_plugins {
@@ -16,18 +21,16 @@ packer {
   }
 }
 
-# Pinned Kali 2026.3 netinst. old.kali.org keeps every release permanently.
-variable "iso_urls" {
-  type = list(string)
-  default = [
-    "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
-    "https://old.kali.org/kali-images/kali-2026.3/kali-linux-2026.3-installer-netinst-amd64.iso",
-  ]
+# Pinned Kali 2026.3 full installer ISO, local copy. Unlike the netinst ISO it
+# contains every package the build installs, so no mirror is needed.
+variable "iso_file" {
+  type    = string
+  default = "kali-linux-2026.3-installer-amd64.iso"
 }
 
 variable "iso_checksum" {
   type    = string
-  default = "sha256:0dd3e70f2e0b092286b29355450bc79a034a13fb1d5b4bf83c297149115258cd"
+  default = "sha256:db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f"
 }
 
 locals {
@@ -37,10 +40,10 @@ locals {
 }
 
 source "qemu" "kali" {
-  iso_urls     = var.iso_urls
+  iso_url      = "${path.root}/offline/iso/${var.iso_file}"
   iso_checksum = var.iso_checksum
 
-  output_directory = "${path.root}/../output/kali"
+  output_directory = "${path.root}/output"
   vm_name          = "kali.qcow2"
   format           = "qcow2"
   disk_size        = "40G"

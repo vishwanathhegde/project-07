@@ -5,73 +5,81 @@
 An isolated virtual network, two VMs built onto it, and a test that proves they
 can reach each other. No RAG, no attacks yet.
 
-| VM       | Built from                      | Resources     | Lab IP (DHCP) |
-|----------|---------------------------------|---------------|---------------|
-| target   | Debian 13.8 netinst: SSH + ping | 1 vCPU / 4 GB | 10.10.10.10   |
-| attacker | official Kali 2026.3 netinst    | 2 vCPU / 4 GB | 10.10.10.20   |
+| VM       | Built from (local ISO)                   | Resources     | Lab IP (DHCP) |
+|----------|------------------------------------------|---------------|---------------|
+| target   | Debian 13.8 netinst: SSH + ping          | 1 vCPU / 4 GB | 10.10.10.10   |
+| attacker | official Kali 2026.3 full installer ISO  | 2 vCPU / 4 GB | 10.10.10.20   |
 
-Stack: QEMU + KVM, Packer, libvirt, bash/python. Host: Debian 13 with
-`qemu-kvm`, `libvirt`, `packer` (plus `qemu-utils` and `python3`), and your user
-in the `libvirt` and `kvm` groups.
+Stack: QEMU + KVM, Packer, libvirt, bash/python. Host: Debian 13 (amd64).
+
+### Offline by design
+
+Internet is used **once**, by `fetch-offline.sh`, which downloads everything into
+`offline/` folders next to what uses them. After that, every script runs with
+**no internet**, on this machine or any other Debian 13 machine the repo
+(including its `offline/` folders) is copied to.
 
 ### Run
 
 ```bash
-sudo bash setup-host.sh     # once per machine (see HOST-SETUP.md), then log out/in
-bash build-all.sh
+sudo bash fetch-offline.sh   # ONCE, on an online Debian 13 machine (the only internet step)
+sudo bash setup-host.sh      # offline: QEMU/KVM, libvirt, Packer from the bundle; then log out/in
+bash build-all.sh            # offline: network -> target -> Kali -> test
 ```
 
-This runs `network/setup-network.sh`, then builds the target, then builds Kali,
-then runs `network/test-connectivity.sh`, which ends with `RESULT: PASS` or
-`RESULT: FAIL`. To repeat only the test:
-
-```bash
-bash network/test-connectivity.sh
-```
+`build-all.sh` ends with `RESULT: PASS` or `RESULT: FAIL`. To repeat only the
+test: `bash network/test-connectivity.sh`.
 
 Step-by-step instructions and troubleshooting: [RUN-TESTS.md](RUN-TESTS.md).
+What `setup-host.sh` does: [HOST-SETUP.md](HOST-SETUP.md).
 
 ### Files
 
 ```
-setup-host.sh                   one-time host prep: KVM, QEMU, libvirt, Packer, groups
-HOST-SETUP.md                   what setup-host.sh does, step by step (new PC)
-RUN-TESTS.md                    how to build, run and repeat the test
+fetch-offline.sh                one-time download of everything (the ONLY internet step)
+setup-host.sh                   offline host prep: KVM, QEMU, libvirt, Packer, groups
+build-all.sh                    offline: network -> target -> Kali -> test
+offline/                        host packages, Packer, Packer plugin   (downloaded, git-ignored)
 network/net-isolated.xml        isolated libvirt network, 10.10.10.0/24, DHCP
 network/setup-network.sh        net-define / net-start / net-autostart (idempotent; --recreate)
 network/test-connectivity.sh    target up + DHCP IP -> Kali up -> Kali pings target
 target/rag.pkr.hcl              Packer: bare Debian 13 target (1 vCPU / 4 GB)
-target/http/preseed.cfg         hands-free Debian install
+target/http/preseed.cfg         hands-free Debian install from the ISO (no mirror)
+target/offline/iso/             Debian 13 netinst ISO               (downloaded, git-ignored)
+target/output/                  built target.qcow2                  (git-ignored)
 attacker/kali.pkr.hcl           Packer: Kali from the official ISO
-attacker/http/preseed.cfg       hands-free Kali install
-attacker/scripts/01-install-tools.sh   minimal tools for now
-build-all.sh                    network -> target -> Kali -> test
-output/                         built qcow2 images (git-ignored)
+attacker/http/preseed.cfg       hands-free Kali install from the ISO (no mirror)
+attacker/scripts/01-install-tools.sh   installs the Kali tools from the ISO (offline)
+attacker/offline/iso/           Kali full installer ISO             (downloaded, git-ignored)
+attacker/output/                built kali.qcow2                    (git-ignored)
+RUN-TESTS.md, HOST-SETUP.md     how to run, test and replicate
 ```
 
 Attacker and target are separate Packer builds and can each be rebuilt on
 their own: `packer build -force target/rag.pkr.hcl` or
-`packer build -force attacker/kali.pkr.hcl`.
+`packer build -force attacker/kali.pkr.hcl` (with
+`PACKER_PLUGIN_PATH=$PWD/offline/packer-plugins`, as `build-all.sh` sets it).
 
-### Internet split: NAT at build time, isolated at run time
+### Two networks: NAT at build time, isolated at run time
 
-The lab network has no internet on purpose, but installing an OS needs
-internet. So a VM sees a different network depending on when it runs:
+The lab network has no internet on purpose. A VM sees a different network
+depending on when it runs:
 
 ```
- BUILD (packer build)                         RUN (test / lab)
- VM ── QEMU user-mode NAT ── host ── internet     kali ───┐
-      private to each build, no libvirt           target ──┴── suaseclab-isolated
-                                                           10.10.10.0/24, no forward/NAT
+ BUILD (packer build)                          RUN (test / lab)
+ VM ── QEMU user-mode NAT ── host                  kali ───┐
+      private to each build, no libvirt            target ──┴── suaseclab-isolated
+      (preseed over HTTP + Packer's SSH login)               10.10.10.0/24, no forward/NAT
 ```
 
-- **Build time:** Packer starts QEMU with QEMU's built-in user-mode NAT. The
-  installer downloads packages through the host. Packer serves the preseed and
-  logs in over SSH through this NAT. The isolated network isn't involved.
-- **Run time:** libvirt boots the finished `output/*/*.qcow2` with its NIC on
-  `suaseclab-isolated`. That network has no `<forward>` element, so nothing is
-  routed or NATed. The VMs reach each other and the host bridge `10.10.10.1`,
-  and nothing else. libvirt's dnsmasq provides DHCP.
+- **Build time:** Packer starts QEMU with QEMU's built-in user-mode NAT. Packer
+  serves the preseed and logs in over SSH through it. The installer installs
+  everything from the local ISO (no mirror), so this NAT needs no internet.
+- **Run time:** libvirt boots the finished `target/output/target.qcow2` and
+  `attacker/output/kali.qcow2` with their NICs on `suaseclab-isolated`. That
+  network has no `<forward>` element, so nothing is routed or NATed. The VMs
+  reach each other and the host bridge `10.10.10.1`, and nothing else.
+  libvirt's dnsmasq provides DHCP.
 
 The image is the same in both cases; only the network it's started on changes.
 Both preseeds pin the NIC name to `eth0` (`net.ifnames=0`), so the DHCP config
