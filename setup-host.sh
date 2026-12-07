@@ -18,8 +18,10 @@ LAB_USER="${SUDO_USER:-${LAB_USER:-}}"
 [ -f "$OFF/debs/Packages" ] && [ -x "$OFF/bin/packer" ] \
     || { echo "ERROR: offline bundle missing - run 'sudo bash fetch-offline.sh' once on an online machine"; exit 1; }
 
+# openssh-client: ssh/scp into the VMs; virt-viewer: open a VM's screen.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
-           dnsmasq-base python3 kmod procps iproute2 rsync sudo"
+           dnsmasq-base python3 kmod procps iproute2 rsync sudo
+           openssh-client virt-viewer"
 
 echo "==> [1/5] packages from the local bundle (no internet)"
 # apt sees ONLY the bundle: its own sources list and its own package lists,
