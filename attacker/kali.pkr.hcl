@@ -33,10 +33,17 @@ variable "iso_checksum" {
   default = "sha256:db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f"
 }
 
-locals {
-  # Must match passwd/username + passwd/user-password in http/preseed.cfg.
-  ssh_user     = "kali"
-  ssh_password = "kali"
+# Credentials come from lab.env (git-ignored): build-all.sh passes
+# KALI_USER / KALI_PASSWORD as PKR_VAR_username / PKR_VAR_password.
+# No defaults on purpose: no credentials live in this file.
+variable "username" {
+  type      = string
+  sensitive = true
+}
+
+variable "password" {
+  type      = string
+  sensitive = true
 }
 
 source "qemu" "kali" {
@@ -55,8 +62,14 @@ source "qemu" "kali" {
   memory      = 4096
   headless    = true
 
-  http_directory = "${path.root}/http"
-  boot_wait      = "5s"
+  # The preseed is a template: Packer fills in the user and password.
+  http_content = {
+    "/preseed.cfg" = templatefile("${abspath(path.root)}/http/preseed.cfg", {
+      username = var.username
+      password = var.password
+    })
+  }
+  boot_wait = "5s"
   boot_command = [
     "<esc><wait>",
     "/install.amd/vmlinuz initrd=/install.amd/initrd.gz ",
@@ -68,10 +81,10 @@ source "qemu" "kali" {
   ]
 
   communicator     = "ssh"
-  ssh_username     = local.ssh_user
-  ssh_password     = local.ssh_password
+  ssh_username     = var.username
+  ssh_password     = var.password
   ssh_timeout      = "90m"
-  shutdown_command = "echo '${local.ssh_password}' | sudo -S systemctl poweroff"
+  shutdown_command = "echo '${var.password}' | sudo -S systemctl poweroff"
 }
 
 build {
@@ -79,6 +92,6 @@ build {
 
   provisioner "shell" {
     script          = "${path.root}/scripts/01-install-tools.sh"
-    execute_command = "echo '${local.ssh_password}' | sudo -S -E bash '{{ .Path }}'"
+    execute_command = "echo '${var.password}' | sudo -S -E bash '{{ .Path }}'"
   }
 }

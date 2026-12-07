@@ -126,7 +126,7 @@ To keep the VMs up and check things by hand:
 KEEP=1 bash network/test-connectivity.sh
 virsh -c qemu:///system net-dhcp-leases suaseclab-isolated   # both IPs
 virsh -c qemu:///system vncdisplay suas-test-kali            # e.g. 127.0.0.1:1 -> open in a VNC viewer
-#   log in as kali/kali, then:  ping 10.10.10.10   and   ssh suas@10.10.10.10
+#   log in with KALI_USER / KALI_PASSWORD from lab.env, then:  ping 10.10.10.10
 virsh -c qemu:///system destroy suas-test-kali
 virsh -c qemu:///system destroy suas-test-target
 ```

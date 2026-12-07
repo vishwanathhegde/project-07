@@ -32,10 +32,17 @@ variable "iso_checksum" {
   default = "sha256:3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
 }
 
-locals {
-  # Must match passwd/username + passwd/user-password in http/preseed.cfg.
-  ssh_user     = "suas"
-  ssh_password = "suas"
+# Credentials come from lab.env (git-ignored): build-all.sh passes
+# TARGET_USER / TARGET_PASSWORD as PKR_VAR_username / PKR_VAR_password.
+# No defaults on purpose: no credentials live in this file.
+variable "username" {
+  type      = string
+  sensitive = true
+}
+
+variable "password" {
+  type      = string
+  sensitive = true
 }
 
 source "qemu" "target" {
@@ -54,8 +61,14 @@ source "qemu" "target" {
   memory      = 4096 # MiB
   headless    = true
 
-  http_directory = "${path.root}/http"
-  boot_wait      = "5s"
+  # The preseed is a template: Packer fills in the user and password.
+  http_content = {
+    "/preseed.cfg" = templatefile("${abspath(path.root)}/http/preseed.cfg", {
+      username = var.username
+      password = var.password
+    })
+  }
+  boot_wait = "5s"
   boot_command = [
     "<esc><wait>",
     "/install.amd/vmlinuz initrd=/install.amd/initrd.gz ",
@@ -67,10 +80,10 @@ source "qemu" "target" {
   ]
 
   communicator     = "ssh"
-  ssh_username     = local.ssh_user
-  ssh_password     = local.ssh_password
+  ssh_username     = var.username
+  ssh_password     = var.password
   ssh_timeout      = "60m"
-  shutdown_command = "echo '${local.ssh_password}' | sudo -S systemctl poweroff"
+  shutdown_command = "echo '${var.password}' | sudo -S systemctl poweroff"
 }
 
 build {

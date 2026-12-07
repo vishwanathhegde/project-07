@@ -24,6 +24,7 @@ Internet is used **once**, by `fetch-offline.sh`, which downloads everything int
 ```bash
 sudo bash fetch-offline.sh   # ONCE, on an online Debian 13 machine (the only internet step)
 sudo bash setup-host.sh      # offline: QEMU/KVM, libvirt, Packer from the bundle; then log out/in
+cp lab.env.example lab.env   # set the VM users/passwords (git-ignored, never committed)
 bash build-all.sh            # offline: network -> target -> Kali -> test
 ```
 
@@ -39,6 +40,9 @@ What `setup-host.sh` does: [HOST-SETUP.md](HOST-SETUP.md).
 fetch-offline.sh                one-time download of everything (the ONLY internet step)
 setup-host.sh                   offline host prep: KVM, QEMU, libvirt, Packer, groups
 build-all.sh                    offline: network -> target -> Kali -> test
+lab.env.example                 template for lab.env (VM users/passwords)
+lab.env                         YOUR credentials                    (git-ignored, never committed)
+network/kali-run.sh             run a command inside Kali from the host (guest agent)
 offline/                        host packages, Packer, Packer plugin   (downloaded, git-ignored)
 network/net-isolated.xml        isolated libvirt network, 10.10.10.0/24, DHCP
 network/setup-network.sh        net-define / net-start / net-autostart (idempotent; --recreate)
@@ -87,4 +91,14 @@ written at build time still matches at run time.
 
 ### Lab credentials
 
-target: `suas` / `suas`  ·  kali: `kali` / `kali`  (root login disabled, both have sudo)
+The VM users and passwords live only in `lab.env` (git-ignored, never
+committed). Create it once from the template and set your own values:
+
+```bash
+cp lab.env.example lab.env      # then edit KALI_USER/KALI_PASSWORD, TARGET_USER/TARGET_PASSWORD
+```
+
+`build-all.sh` reads it and passes the values to Packer as hidden (sensitive)
+variables; the preseed files are templates filled in at build time. Root login
+is disabled in both VMs; the lab user has sudo. Changing a password needs a
+rebuild.

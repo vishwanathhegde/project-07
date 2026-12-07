@@ -26,15 +26,25 @@ done
 [ -d "$PACKER_PLUGIN_PATH/github.com/hashicorp/qemu" ] \
     || { echo "ERROR: Packer QEMU plugin missing in offline/packer-plugins - run fetch-offline.sh"; exit 1; }
 
+# ---- credentials: only in lab.env (git-ignored, never committed)
+[ -f lab.env ] || { echo "ERROR: lab.env missing - run: cp lab.env.example lab.env  and set the passwords"; exit 1; }
+set -a; . ./lab.env; set +a
+for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
+    [ -n "${!v:-}" ] && [ "${!v}" != "change-me" ] \
+        || { echo "ERROR: set $v in lab.env (it is empty or still 'change-me')"; exit 1; }
+done
+
 echo "==> [1/4] isolated network"
 bash network/setup-network.sh
 
 # -force: rebuild even if <vm>/output/ already exists from an earlier build.
 echo "==> [2/4] target VM (Debian 13, 1 vCPU / 4 GB)"
-packer build -force target/rag.pkr.hcl
+PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
+    packer build -force target/rag.pkr.hcl
 
 echo "==> [3/4] attacker VM (Kali)"
-packer build -force attacker/kali.pkr.hcl
+PKR_VAR_username="$KALI_USER" PKR_VAR_password="$KALI_PASSWORD" \
+    packer build -force attacker/kali.pkr.hcl
 
 echo "==> [4/4] connectivity test"
 ls -lh target/output/target.qcow2 attacker/output/kali.qcow2

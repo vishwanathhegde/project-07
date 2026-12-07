@@ -12,3 +12,7 @@ packer_cache/
 *.iso
 offline/
 logs/
+
+# Lab credentials - never commit
+lab.env
+.env
