@@ -57,8 +57,11 @@ In order:
 
 1. `network/setup-network.sh` defines, starts and autostarts
    `suaseclab-isolated` (10.10.10.0/24).
-2. Packer installs the bare Debian 13 target, which produces
-   `output/target/target.qcow2`. Takes about 10–20 min.
+2. Packer installs the Debian 13 target, then runs
+   `target/scripts/01-install-docker.sh`, `02-deploy-openwebui.sh` and
+   `03-seed-tickets.py` inside it, which produces
+   `target/output/target.qcow2`. Script 01 downloads about 3.5 GB, so this
+   step **needs internet** and takes roughly 30–60 min on 1 vCPU.
 3. Packer installs Kali from the official netinst ISO, which produces
    `output/kali/kali.qcow2`. Takes about 20–40 min.
 4. `network/test-connectivity.sh` runs. See step 3.

@@ -1,10 +1,16 @@
-# Host setup: replicate the lab on another PC, with no internet
+# Host setup: replicate the lab on another PC
 
-Every step is a script. Internet is needed exactly once, by
-[`fetch-offline.sh`](fetch-offline.sh), on any online Debian 13 machine. The
-lab machine itself needs **no internet**: [`setup-host.sh`](setup-host.sh) and
-[`build-all.sh`](build-all.sh) install and build only from the downloaded
-`offline/` folders.
+Every step is a script. Internet is needed in two places:
+
+- [`fetch-offline.sh`](fetch-offline.sh), once, on any online Debian 13
+  machine. It downloads the host tools and ISOs.
+- The **target build** inside [`build-all.sh`](build-all.sh). The target VM
+  downloads its RAG stack (Docker, Ollama, images, models, wheels, about
+  3.5 GB) through Packer's NAT, so the lab machine must be online for this
+  step. `build-all.sh` checks this before it starts.
+
+[`setup-host.sh`](setup-host.sh) and the Kali build use only the downloaded
+`offline/` folders. The finished VMs never need internet.
 
 ## Requirements of the lab machine
 
@@ -24,12 +30,12 @@ sudo bash fetch-offline.sh
 # 2. Copy the whole repo folder, INCLUDING offline/, target/offline/ and
 #    attacker/offline/, to the lab machine (USB disk, network share, ...).
 
-# 3. On the lab machine, no internet needed:
-sudo bash setup-host.sh          # then log out and back in (new groups)
-bash build-all.sh                # ends with RESULT: PASS
+# 3. On the lab machine:
+sudo bash setup-host.sh          # offline; then log out and back in (new groups)
+bash build-all.sh                # needs internet for the target build; ends with RESULT: PASS
 ```
 
-## What fetch-offline.sh downloads (the only internet step)
+## What fetch-offline.sh downloads
 
 | Downloaded to | What | Why |
 |---|---|---|

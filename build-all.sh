@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Build and test the whole NETWORK milestone, fully OFFLINE, in order:
+# Build and test the lab, in order:
 #   1. isolated libvirt network
-#   2. target VM image   (bare Debian 13)  -> target/output/target.qcow2
-#   3. attacker VM image (Kali)            -> attacker/output/kali.qcow2
+#   2. target VM image   (Debian 13 + RAG stack) -> target/output/target.qcow2
+#   3. attacker VM image (Kali)                  -> attacker/output/kali.qcow2
 #   4. connectivity test (Kali pings target on the isolated network)
-# Everything comes from the offline/ folders filled once by fetch-offline.sh.
+# The host tools, ISOs and Kali build come from the offline/ folders filled
+# once by fetch-offline.sh. EXCEPTION: step 2 needs internet on this host,
+# because target/scripts/01-install-docker.sh downloads the RAG artifacts
+# (images, models, wheels) into the target image. The finished VMs never
+# need internet.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -34,11 +38,19 @@ for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
         || { echo "ERROR: set $v in lab.env (it is empty or still 'change-me')"; exit 1; }
 done
 
+# ---- internet for the target's RAG downloads (fail now, not mid-build)
+for url in https://deb.debian.org https://download.docker.com https://github.com \
+           https://ghcr.io/v2/ https://registry-1.docker.io/v2/ https://registry.ollama.ai \
+           https://pypi.org/simple/; do
+    curl -sS -o /dev/null --max-time 15 "$url" \
+        || { echo "ERROR: cannot reach $url - the target build needs internet (see target/rag.pkr.hcl)"; exit 1; }
+done
+
 echo "==> [1/4] isolated network"
 bash network/setup-network.sh
 
 # -force: rebuild even if <vm>/output/ already exists from an earlier build.
-echo "==> [2/4] target VM (Debian 13, 1 vCPU / 4 GB)"
+echo "==> [2/4] target VM (Debian 13 + RAG stack, 1 vCPU / 4 GB; downloads ~3.5 GB)"
 PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
     packer build -force target/rag.pkr.hcl
 

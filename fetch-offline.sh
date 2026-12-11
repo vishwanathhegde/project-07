@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# The ONLY script in this repo that uses the internet. Run it ONCE, on any
-# online Debian 13 (amd64) machine:
+# Downloads the host tools and ISOs. Run it ONCE, on any online Debian 13
+# (amd64) machine:
 #
 #   sudo bash fetch-offline.sh
 #
-# It downloads everything the lab needs into offline/ folders, each next to
-# what uses it. Copy the whole repo (with those folders) to any Debian 13
-# machine; there setup-host.sh and build-all.sh run with NO internet at all.
+# It downloads them into offline/ folders, each next to what uses it. Copy
+# the whole repo (with those folders) to any Debian 13 machine; there
+# setup-host.sh and the Kali build run with NO internet at all.
+#
+# The other step that uses the internet is the target build (inside
+# build-all.sh): target/scripts/01-install-docker.sh downloads the RAG
+# artifacts (Docker, Ollama, images, models, wheels) straight into the
+# target image. They are not part of this bundle.
 #
 #   offline/debs/            host packages + all dependencies (for setup-host.sh)
 #   offline/bin/packer       Packer binary
@@ -133,5 +138,5 @@ for d in . target attacker; do
 done
 echo
 du -sh "$ROOT"/{offline,target/offline,attacker/offline}
-echo "Bundle ready. Copy the whole repo (with the offline/ folders) to the lab machine, then, offline:"
-echo "  sudo bash setup-host.sh && bash build-all.sh"
+echo "Bundle ready. Copy the whole repo (with the offline/ folders) to the lab machine, then:"
+echo "  sudo bash setup-host.sh && bash build-all.sh   (the target build needs internet)"
