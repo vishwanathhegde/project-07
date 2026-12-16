@@ -1,0 +1,44 @@
+[submodule "repos/manifest"]
+	path = repos/manifest
+	url = https://github.com/SUASecLab/manifest.git
+	branch = default
+[submodule "repos/websockify-go"]
+	path = repos/websockify-go
+	url = https://github.com/SUASecLab/websockify-go.git
+	branch = main
+[submodule "repos/vm-control"]
+	path = repos/vm-control
+	url = https://github.com/SUASecLab/vm-control.git
+	branch = main
+[submodule "repos/workadventure_admin_extensions"]
+	path = repos/workadventure_admin_extensions
+	url = https://github.com/SUASecLab/workadventure_admin_extensions.git
+	branch = main
+[submodule "repos/workadventure-admin"]
+	path = repos/workadventure-admin
+	url = https://github.com/SUASecLab/workadventure-admin.git
+	branch = main
+[submodule "repos/sidecar"]
+	path = repos/sidecar
+	url = https://github.com/SUASecLab/sidecar.git
+	branch = main
+[submodule "repos/virtual-machines"]
+	path = repos/virtual-machines
+	url = https://github.com/SUASecLab/virtual-machines.git
+	branch = main
+[submodule "repos/ethical-hacking-ctf"]
+	path = repos/ethical-hacking-ctf
+	url = https://github.com/SUASecLab/ethical-hacking-ctf.git
+	branch = main
+[submodule "repos/noVNC"]
+	path = repos/noVNC
+	url = https://github.com/novnc/noVNC.git
+	branch = master
+[submodule "repos/maps"]
+	path = repos/maps
+	url = https://github.com/SUASecLab/maps.git
+	branch = main
+[submodule "repos/workadventure"]
+	path = repos/workadventure
+	url = https://github.com/SUASecLab/workadventure.git
+	branch = from-v1.33.11

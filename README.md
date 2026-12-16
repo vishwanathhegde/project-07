@@ -1,5 +1,39 @@
 # Security-Assistent-RAG-Project — SUASecLab extension
 
+## Get the upstream repositories
+
+The public dependencies under `repos/` are Git submodules pinned to specific
+commits. From an existing checkout of this branch, run
+
+```bash
+git submodule update --init --depth 1 --jobs 4
+```
+
+For a new checkout, use
+
+```bash
+git clone --branch dev-potato --recurse-submodules --shallow-submodules https://github.com/vishwanathhegde/project-07.git
+```
+
+Run `git submodule status` to verify the revisions. A leading minus indicates
+an uninitialized checkout and a plus indicates a different commit.
+
+| Purpose | Submodules under `repos/` |
+| --- | --- |
+| Course source layout and VM builder | `manifest`, `virtual-machines` |
+| Campus frontend and reference rooms | `workadventure`, `maps` |
+| Administration and authorization | `workadventure-admin`, `workadventure_admin_extensions`, `sidecar` |
+| VM management and browser access | `vm-control`, `websockify-go` |
+| Scoring | `ethical-hacking-ctf` |
+| Optional standalone viewer for local testing | `noVNC` (v1.7.0) |
+
+The WorkAdventure pin follows the local `from-v1.33.11` development branch.
+The [course manifest](repos/manifest/default.xml) specifies `from-v1.26.16`,
+so compatibility with the campus deployment still needs testing.
+`websockify-go` builds its own viewer from its `novnc/` directory.
+The standalone viewer is independent. These checkouts supply source code only.
+Keep institutional configuration and credentials outside Git.
+
 ## Milestone 1: NETWORK
 
 An isolated virtual network, two VMs built onto it, and a test that proves they
