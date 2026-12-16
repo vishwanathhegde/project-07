@@ -1,0 +1,52 @@
+# G07 RAG Support Lab
+
+Open [preview.html](preview.html) in a browser. Click a seat or walk with WASD or the arrow keys. Press Space for the desk prompt. The offline preview models one visitor and makes no service calls.
+
+## Run WorkAdventure on Windows with Debian WSL
+
+Use Debian WSL with Docker Engine and Docker Compose 2.24.4 or newer.
+From the project-07 root in PowerShell, run
+
+    git submodule update --init --depth 1 repos/workadventure
+    wsl -d Debian -- bash workadventure/local.sh check
+    wsl -d Debian -- bash workadventure/local.sh up
+
+Keep that terminal open so WSL stays running during dependency installation and play.
+Wait for the game page message, then [open G07](http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj).
+Docker's Started message alone does not mean the web server is ready.
+
+Use a second PowerShell window at the same path for these commands.
+
+    wsl -d Debian -- bash workadventure/local.sh ps
+    wsl -d Debian -- bash workadventure/local.sh logs
+    wsl -d Debian -- bash workadventure/local.sh down
+
+The launcher copies the pinned `repos/workadventure` submodule to
+`~/.local/share/g07/workadventure-1.33.11` on first run. It reuses any existing
+development copy there and mounts this project's `room/` read-only.
+The local profile disables OIDC and Matrix chat. The laboratory exit
+and campus desktop require the institutional environment.
+
+## WorkAdventure room
+
+The map uses the supplied UniDesk room's WAM format, silent user-1 through user-21 layers, hacking tag, SINGLE_USER workstation flow and laboratory exit. The floor plan and pixel art are original. Each chair opens the signed-in student's assigned session. A desk number does not select a VM or reserve the seat.
+
+1. For a staging deployment, extract g07.zip into a dedicated G07 directory in the WorkAdventure map store, preserving the four sibling files. Select g07.wam as the room entry. The checked-in package runs with campus access disabled.
+2. Check that the existing lobby is reachable at /~/laboratory.wam before linking back from the campus. To use another route, change the laboratory exitUrl in build_map.py and regenerate. Add an entrance in the campus map editor pointing at the published G07 room URL. The campus map itself is not included.
+3. For live use, set the campus constant in a deployment copy of room/script.js to the trusted HTTPS origin hosting the course extensions, scoreboard and viewer. Keep credentials out of the files. Deploy that copy with the other three room files. The packaged ZIP retains the settings present when it was built.
+4. Verify the campus service routes and user-room token contract with the administrator. The supplied integration uses query parameters for the session token and viewer password. Check URL log redaction, iframe permissions, and whether the sandbox can fetch the authorization endpoint. Require server-side authorization. The client tag only controls the prompt flow.
+5. On staging, check arrival, collision boundaries, classroom exit and re-entry. With a test course account, press Space on a seat, verify the assigned desktop and scoreboard, and walk away to close both. Verify that an account without the course tag cannot start a session. No live campus test is included.
+
+## Maintenance
+
+Run from this directory. Node 18+ runs the dependency-free map, walkthrough and mocked integration checks.
+
+    node test.cjs
+
+The ready-made room does not require Python. To regenerate art, map, preview and ZIP on Windows, use Python with Pillow and the Consolas Bold font installed.
+
+    python -m pip install Pillow
+    python build_map.py
+    node test.cjs
+
+The generator replaces room/map.tmj and room/g07.png, so keep layout changes in build_map.py. It packages the existing room/g07.wam and room/script.js unchanged. The HTML source is preview.template.html.

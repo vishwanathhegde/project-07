@@ -1,5 +1,12 @@
 # Security-Assistent-RAG-Project — SUASecLab extension
 
+## G07 WorkAdventure room
+
+Open [the offline preview](workadventure/preview.html) locally or follow the
+[WSL launch instructions](workadventure/README.md) to use the 21-desk room
+in WorkAdventure. The room and launcher live in `workadventure/`. The upstream
+engine lives in `repos/workadventure/`. Campus VM access is disabled by default.
+
 ## Get the upstream repositories
 
 The public dependencies under `repos/` are Git submodules pinned to specific
