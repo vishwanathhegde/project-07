@@ -5,7 +5,8 @@
 Open [the offline preview](workadventure/preview.html) locally or follow the
 [WSL launch instructions](workadventure/README.md) to use the 21-desk room
 in WorkAdventure. The room and launcher live in `workadventure/`. The upstream
-engine lives in `repos/workadventure/`. Campus VM access is disabled by default.
+engine lives in `repos/workadventure/`. The optional [single-user Kali desktop](workadventure/README.md#local-single-user-kali-desktop)
+opens with Space on a chair. Campus VM access is disabled by default.
 
 ## Get the upstream repositories
 

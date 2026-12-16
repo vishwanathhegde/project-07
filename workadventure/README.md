@@ -27,11 +27,47 @@ development copy there and mounts this project's `room/` read-only.
 The local profile disables OIDC and Matrix chat. The laboratory exit
 and campus desktop require the institutional environment.
 
+## Local single-user Kali desktop
+
+After installation, `local.sh up` also starts the saved desktop. If the room is
+already running and the VM is off, use a second terminal at the project root.
+
+    wsl -d Debian -- bash workadventure/desktop.sh run
+
+Reload the room, stand on a chair until the Kali prompt appears, and press
+**Space**. Click inside the viewer to send keyboard input to the guest. Close
+the panel or walk away to disconnect. Use XFCE's **Shut Down** menu before
+stopping WorkAdventure. Closing the panel leaves the VM running.
+
+All desks and tabs share one guest. This is only for a trusted single-user PC.
+The viewer listens at `http://127.0.0.1:6087/vnc.html?autoconnect=1&resize=scale`
+without a separate login. Other accounts on the same host may be able to
+control the desktop. Do not forward the port. The guest has no network card.
+It cannot reach the company VM. There is no campus assignment or scoring here.
+
+### First install on another machine
+
+Use Debian WSL2 with writable KVM, QEMU, qemu-img, cpio, gzip, openssl,
+genisoimage (isoinfo), Python 3 and Debian's python3-websockify package.
+Initialize the noVNC client with `git submodule update --init --depth 1 repos/noVNC`.
+In a Debian shell from the project root, set `KALI_ISO` to an existing
+Kali 2025.2 amd64 installer ISO. The script checks the course SHA-256 before use.
+
+    KALI_ISO=/path/to/kali-linux-2025.2-installer-amd64.iso bash workadventure/desktop.sh install
+
+The unattended installer builds a separate local XFCE and Firefox desktop.
+It does not run the campus provisioning scripts. Progress is written to
+`~/.local/share/g07/desktop/install.log`. The user is `student`. A random
+login password for unlocking XFCE is stored in the private WSL file
+`~/.local/share/g07/desktop/password`. Keep it out of Git.
+The sparse 32 GiB disk is stored in `../.g07-desktop/` relative to the project root.
+Set `G07_STORAGE` to an absolute directory for both install and run to change this.
+
 ## WorkAdventure room
 
 The map uses the supplied UniDesk room's WAM format, silent user-1 through user-21 layers, hacking tag, SINGLE_USER workstation flow and laboratory exit. The floor plan and pixel art are original. Each chair opens the signed-in student's assigned session. A desk number does not select a VM or reserve the seat.
 
-1. For a staging deployment, extract g07.zip into a dedicated G07 directory in the WorkAdventure map store, preserving the four sibling files. Select g07.wam as the room entry. The checked-in package runs with campus access disabled.
+1. For a staging deployment, extract g07.zip into a dedicated G07 directory in the WorkAdventure map store, preserving the four sibling files. Select g07.wam as the room entry. The checked-in package runs with campus access disabled. The local desktop shortcut only applies to the exact local G07 map URL.
 2. Check that the existing lobby is reachable at /~/laboratory.wam before linking back from the campus. To use another route, change the laboratory exitUrl in build_map.py and regenerate. Add an entrance in the campus map editor pointing at the published G07 room URL. The campus map itself is not included.
 3. For live use, set the campus constant in a deployment copy of room/script.js to the trusted HTTPS origin hosting the course extensions, scoreboard and viewer. Keep credentials out of the files. Deploy that copy with the other three room files. The packaged ZIP retains the settings present when it was built.
 4. Verify the campus service routes and user-room token contract with the administrator. The supplied integration uses query parameters for the session token and viewer password. Check URL log redaction, iframe permissions, and whether the sandbox can fetch the authorization endpoint. Require server-side authorization. The client tag only controls the prompt flow.

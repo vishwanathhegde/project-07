@@ -3,6 +3,9 @@
 const campus = "";
 
 WA.onInit().then(() => {
+    // Only the local G07 map can opt into this machine's single-user viewer.
+    const local = !campus && WA.room.mapURL === "http://maps.workadventure.localhost/g07/map.tmj";
+    const viewerURL = "http://127.0.0.1:6087/vnc.html?autoconnect=1&resize=scale&reconnect=1";
     let current;
     const close = panel => panel.close().catch(() => {});
 
@@ -21,10 +24,10 @@ WA.onInit().then(() => {
             seat.action = WA.ui.displayActionMessage({message, callback: connect});
         };
         async function connect() {
-            if (current !== seat || seat.busy || seat.panels.length) return;
+            if (current !== seat || seat.busy || (!local && seat.panels.length)) return;
             seat.action?.remove();
             seat.action = undefined;
-            if (!campus || !WA.player.tags.includes("hacking")) {
+            if (!local && (!campus || !WA.player.tags.includes("hacking"))) {
                 WA.chat.sendChatMessage(!campus
                     ? "This G07 room is in preview mode. Campus access is not configured."
                     : "This workstation requires a course account with the hacking tag.", "G07");
@@ -32,6 +35,15 @@ WA.onInit().then(() => {
             }
             seat.busy = true;
             try {
+                if (local) {
+                    await Promise.all(seat.panels.splice(0).map(close));
+                    if (current !== seat) return;
+                    const panel = await WA.nav.openCoWebSite(viewerURL, false, "fullscreen", 80);
+                    if (current !== seat) return close(panel);
+                    seat.panels.push(panel);
+                    prompt("Press SPACE to reopen Kali");
+                    return;
+                }
                 const origin = new URL(campus);
                 const token = WA.player.userRoomToken;
                 if (origin.protocol !== "https:" || !token || WA.player.id == null) throw Error();
@@ -62,7 +74,7 @@ WA.onInit().then(() => {
                 seat.busy = false;
             }
         }
-        prompt("G07 desk " + number + " · Press SPACE for " + (campus ? "your workstation" : "room information"));
+        prompt("G07 desk " + number + " · Press SPACE for " + (local ? "Kali" : campus ? "your workstation" : "room information"));
     }
 
     for (let n = 1; n <= 21; n++) {

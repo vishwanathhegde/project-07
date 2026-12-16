@@ -74,5 +74,24 @@ async function test(){
     leave["user-3"]();finish();await pending;
     assert.equal(closed,3);assert.equal(urls.length,3);
     console.log("Mock campus access, retry, panel cleanup and late response passed");
+    delay=false;
+    WA.player.tags=[];
+    WA.room.mapURL="http://maps.workadventure.localhost/g07/map.tmj";
+    vm.runInNewContext(source,{WA,AbortController});
+    await new Promise(setImmediate);
+    for (const desk of desks) {
+        enter[desk]();
+        await action();
+        assert.equal(urls.at(-1),"/vnc.html");
+        leave[desk]();
+    }
+    assert.equal(closed,24);
+    assert.equal(urls.length,24);
+    WA.room.mapURL="https://example.invalid/g07/map.tmj";
+    vm.runInNewContext(source,{WA,AbortController});
+    await new Promise(setImmediate);
+    enter["user-1"]();await action();
+    assert.equal(urls.length,24);
+    console.log("Local desktop opens and closes at all desks, disabled on external maps");
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

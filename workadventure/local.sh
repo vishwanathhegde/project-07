@@ -33,6 +33,10 @@ compose=(docker compose -p g07local --env-file .env.template
     -f docker-compose.yaml -f docker-compose-no-oidc.yaml -f "$here/local.yaml")
 "${compose[@]}" "$@"
 if [[ "$mode" == up ]]; then
+    desktop="$HOME/.local/share/g07/desktop"
+    if [[ -f "$desktop/installed" ]] && flock -n "$desktop/vm.lock" true; then
+        bash "$here/desktop.sh" run &
+    fi
     # Keep a foreground WSL process alive even while Docker runs detached.
     echo "Keep this terminal open. Run local.sh down in another terminal to stop."
     url=http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj
@@ -51,4 +55,5 @@ if [[ "$mode" == up ]]; then
         sleep 5
     done
     docker wait "$proxy" >/dev/null
+    wait
 fi
