@@ -5,6 +5,22 @@ export G07_ROOM="$here/room"
 src="${WA_SOURCE:-$here/../repos/workadventure}"
 run="$HOME/.local/share/g07/workadventure-1.33.11"
 mode=${1:-up}
+publish_classroom() {
+    # Keep the professor's campus script untouched. Only the WSL copy uses local Kali.
+    local classroom="$run/maps/professor-g07" design="$here/../repos/maps/hacking"
+    if [[ ! -f "$design/g07.png" ]]; then
+        design="$G07_ROOM"
+    fi
+    mkdir -p "$classroom"
+    if [[ "$design" == "$G07_ROOM" ]]; then
+        cp "$design/map.tmj" "$classroom/map.json"
+    else
+        cp "$design/map.json" "$classroom/map.json"
+    fi
+    cp "$design/g07.png" "$classroom/g07.png"
+    sed 's@maps.workadventure.localhost/g07/map.tmj@maps.workadventure.localhost/professor-g07/map.json@g' \
+        "$G07_ROOM/script.js" > "$classroom/script.js"
+}
 if [[ "$mode" == check || ( "$mode" == up && ! -d "$run" ) ]]; then
     if [[ ! -f "$src/docker-compose.yaml" ]]; then
         echo "From the project root run: git submodule update --init --depth 1 repos/workadventure" >&2
@@ -21,12 +37,14 @@ case "$mode" in
             chmod +x "$tmp"/*.sh
             mv -T "$tmp" "$run"
         fi
+        publish_classroom
         set -- up -d ;;
+    refresh) publish_classroom; exit 0 ;;
     check) run="$src"; set -- config --quiet ;;
     logs) set -- logs --tail=60 -f messages play maps back reverse-proxy ;;
     ps) set -- ps --all ;;
     down) ;;
-    *) echo "Use up, check, ps, logs or down" >&2; exit 2 ;;
+    *) echo "Use up, refresh, check, ps, logs or down" >&2; exit 2 ;;
 esac
 cd "$run"
 compose=(docker compose -p g07local --env-file .env.template

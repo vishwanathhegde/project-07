@@ -65,7 +65,17 @@ Set `G07_STORAGE` to an absolute directory for both install and run to change th
 
 ## WorkAdventure room
 
-The map uses the supplied UniDesk room's WAM format, silent user-1 through user-21 layers, hacking tag, SINGLE_USER workstation flow and laboratory exit. The floor plan and pixel art are original. Each chair opens the signed-in student's assigned session. A desk number does not select a VM or reserve the seat.
+The [G07 template](g07.m4) uses the professor's pinned [SUASecLab maps](../repos/maps)
+macros for initialization, exam mode, desk entry and exit, prompts and embedded panels.
+The desk roles follow [the course classroom](../repos/maps/script_snippets/templates/hacking.m4).
+G07 supplies its own room layout, artwork, local viewer, retry handling and cleanup.
+
+| Mode | Pressing Space at a desk |
+| --- | --- |
+| Local G07 | Opens the shared local Kali desktop |
+| Campus with `hacking` | Opens the scoreboard and the player's assigned workstation |
+| Campus with `hacking-guest` | Opens the desk's guest workstation, from `kali-test-10` to `kali-test-30`, without a scoreboard |
+| Other campus visitors | Shows an access message |
 
 1. For a staging deployment, extract g07.zip into a dedicated G07 directory in the WorkAdventure map store, preserving the four sibling files. Select g07.wam as the room entry. The checked-in package runs with campus access disabled. The local desktop shortcut only applies to the exact local G07 map URL.
 2. Check that the existing lobby is reachable at /~/laboratory.wam before linking back from the campus. To use another route, change the laboratory exitUrl in build_map.py and regenerate. Add an entrance in the campus map editor pointing at the published G07 room URL. The campus map itself is not included.
@@ -75,7 +85,15 @@ The map uses the supplied UniDesk room's WAM format, silent user-1 through user-
 
 ## Maintenance
 
-Run from this directory. Node 18+ runs the dependency-free map, walkthrough and mocked integration checks.
+Run from this directory. Edit `g07.m4` for desk behavior. The generated
+`room/script.js` and ZIP are included so players do not need build tools.
+To rebuild the script and package with Python 3, Node 18+ and GNU M4 in Debian
+WSL, run the following. This leaves the artwork, preview and tile map alone.
+
+    git submodule update --init ../repos/maps
+    python3 build_script.py
+
+To run only the map, walkthrough and mocked integration checks, use
 
     node test.cjs
 

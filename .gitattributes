@@ -7,3 +7,4 @@
 workadventure/** text=auto eol=lf
 workadventure/**/*.png binary
 workadventure/*.zip binary
+workadventure/*.m4 text eol=lf

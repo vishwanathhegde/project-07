@@ -200,7 +200,7 @@ m=dict(width=W,height=H,tilewidth=32,tileheight=32,layers=layers,tilesets=[ts],o
 
 # Bundle a standalone browser walkthrough with no server or campus calls.
 import base64
-import zipfile
+from build_script import package
 grid=[0]*(W*H)
 for l in layers:
     name=l["name"]
@@ -212,6 +212,4 @@ for l in layers:
 html=(root/"preview.template.html").read_text(encoding="utf-8-sig")
 png=base64.b64encode((root/"preview.png").read_bytes()).decode()
 (root/"preview.html").write_text(html.replace("__GRID__",json.dumps(grid)).replace("__IMAGE__","data:image/png;base64,"+png),encoding="utf-8")
-with zipfile.ZipFile(root/"g07.zip","w",zipfile.ZIP_DEFLATED) as z:
-    for name in ["g07.wam","map.tmj","g07.png","script.js"]:
-        z.write(out/name,name)
+package()
