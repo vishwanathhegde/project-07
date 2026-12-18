@@ -22,7 +22,9 @@ TIMEOUT=300   # seconds to wait for boot / DHCP / guest agent
 LEASE_SECONDS=3600   # DHCP lease time, see <lease> in net-isolated.xml
 
 TARGET_IMG="$ROOT/target/output/target.qcow2"
-KALI_IMG="$ROOT/attacker/output/kali.qcow2"
+# Kali image now comes from the virtual-machines/ build (localised offline);
+# this path is wired in the next build step (see LAB-PLAN.md, Decision 3).
+KALI_IMG="$ROOT/virtual-machines/build-kali/kali_base.qcow2"
 DOM_T="suas-test-target"
 DOM_K="suas-test-kali"
 # Fixed MACs -> fixed DHCP leases, see network/net-isolated.xml
