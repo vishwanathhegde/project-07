@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from websockify.websocketproxy import ProxyRequestHandler, WebSocketProxy
 
 HOST = "127.0.0.1:6087"
-CLIENT = Path(__file__).resolve().parents[2] / "noVNC"   # repos/noVNC (sibling of workadventure)
+CLIENT = Path(__file__).resolve().parents[3] / "noVNC"   # repos/noVNC
 STATE = Path.home() / ".local/share/g07/desktop"
 
 

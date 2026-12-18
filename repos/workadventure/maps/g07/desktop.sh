@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../../.." && pwd)   # project-07 root (this folder is repos/workadventure/g07)
+root=$(cd "$here/../../../.." && pwd)   # project-07 root (this folder is repos/workadventure/maps/g07)
 state="$HOME/.local/share/g07/desktop"
 # The 32 GiB desktop disk lives OUTSIDE the repo. On this project's Windows host,
 # set G07_STORAGE=/mnt/e/VirtualBoxDebian/g07-desktop (the lab's VM folder).

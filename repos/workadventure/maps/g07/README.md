@@ -8,8 +8,8 @@ Use Debian WSL with Docker Engine and Docker Compose 2.24.4 or newer.
 From the project-07 root in PowerShell, run (the engine is already vendored at
 `repos/workadventure`, so there is no submodule step)
 
-    wsl -d Debian -- bash repos/workadventure/g07/local.sh check
-    wsl -d Debian -- bash repos/workadventure/g07/local.sh up
+    wsl -d Debian -- bash repos/workadventure/maps/g07/local.sh check
+    wsl -d Debian -- bash repos/workadventure/maps/g07/local.sh up
 
 Keep that terminal open so WSL stays running during dependency installation and play.
 Wait for the game page message, then [open G07](http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj).
@@ -17,9 +17,9 @@ Docker's Started message alone does not mean the web server is ready.
 
 Use a second PowerShell window at the same path for these commands.
 
-    wsl -d Debian -- bash repos/workadventure/g07/local.sh ps
-    wsl -d Debian -- bash repos/workadventure/g07/local.sh logs
-    wsl -d Debian -- bash repos/workadventure/g07/local.sh down
+    wsl -d Debian -- bash repos/workadventure/maps/g07/local.sh ps
+    wsl -d Debian -- bash repos/workadventure/maps/g07/local.sh logs
+    wsl -d Debian -- bash repos/workadventure/maps/g07/local.sh down
 
 The launcher copies the vendored `repos/workadventure` engine to
 `~/.local/share/g07/workadventure-1.33.11` on first run. It reuses any existing
@@ -32,7 +32,7 @@ and campus desktop require the institutional environment.
 After installation, `local.sh up` also starts the saved desktop. If the room is
 already running and the VM is off, use a second terminal at the project root.
 
-    wsl -d Debian -- bash repos/workadventure/g07/desktop.sh run
+    wsl -d Debian -- bash repos/workadventure/maps/g07/desktop.sh run
 
 Reload the room, stand on a chair until the Kali prompt appears, and press
 **Space**. Click inside the viewer to send keyboard input to the guest. Close
@@ -54,7 +54,7 @@ this branch yet** — add it (as a subtree, like the engine) before first use.
 In a Debian shell from the project root, set `KALI_ISO` to an existing
 Kali 2025.2 amd64 installer ISO. The script checks the course SHA-256 before use.
 
-    KALI_ISO=/path/to/kali-linux-2025.2-installer-amd64.iso bash repos/workadventure/g07/desktop.sh install
+    KALI_ISO=/path/to/kali-linux-2025.2-installer-amd64.iso bash repos/workadventure/maps/g07/desktop.sh install
 
 The unattended installer builds a separate local XFCE and Firefox desktop.
 It does not run the campus provisioning scripts. Progress is written to
@@ -68,9 +68,9 @@ On this project's Windows host, point it at the lab's VM folder, e.g.
 
 ## WorkAdventure room
 
-The [G07 template](g07.m4) uses the professor's [SUASecLab maps](../../maps)
+The [G07 template](g07.m4) uses the professor's [SUASecLab maps](../../../maps)
 macros for initialization, exam mode, desk entry and exit, prompts and embedded panels.
-The desk roles follow [the course classroom](../../maps/script_snippets/templates/hacking.m4).
+The desk roles follow [the course classroom](../../../maps/script_snippets/templates/hacking.m4).
 G07 supplies its own room layout, artwork, local viewer, retry handling and cleanup.
 
 | Mode | Pressing Space at a desk |

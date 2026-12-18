@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../../.." && pwd)   # project-07 root (this folder is repos/workadventure/g07)
+root=$(cd "$here/../../../.." && pwd)   # project-07 root (this folder is repos/workadventure/maps/g07)
 export G07_ROOM="$here/room"
 src="${WA_SOURCE:-$root/repos/workadventure}"
 run="$HOME/.local/share/g07/workadventure-1.33.11"
