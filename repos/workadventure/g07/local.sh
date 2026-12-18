@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)   # project-07 root (this folder is repos/workadventure/g07)
 export G07_ROOM="$here/room"
-src="${WA_SOURCE:-$here/../repos/workadventure}"
+src="${WA_SOURCE:-$root/repos/workadventure}"
 run="$HOME/.local/share/g07/workadventure-1.33.11"
 mode=${1:-up}
 publish_classroom() {
     # Keep the professor's campus script untouched. Only the WSL copy uses local Kali.
-    local classroom="$run/maps/professor-g07" design="$here/../repos/maps/hacking"
+    local classroom="$run/maps/professor-g07" design="$root/repos/maps/hacking"
     if [[ ! -f "$design/g07.png" ]]; then
         design="$G07_ROOM"
     fi
@@ -23,7 +24,7 @@ publish_classroom() {
 }
 if [[ "$mode" == check || ( "$mode" == up && ! -d "$run" ) ]]; then
     if [[ ! -f "$src/docker-compose.yaml" ]]; then
-        echo "From the project root run: git submodule update --init --depth 1 repos/workadventure" >&2
+        echo "WorkAdventure engine not found at $src (expected the vendored repos/workadventure subtree)." >&2
         exit 1
     fi
 fi

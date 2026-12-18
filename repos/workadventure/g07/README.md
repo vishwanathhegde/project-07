@@ -5,11 +5,11 @@ Open [preview.html](preview.html) in a browser. Click a seat or walk with WASD o
 ## Run WorkAdventure on Windows with Debian WSL
 
 Use Debian WSL with Docker Engine and Docker Compose 2.24.4 or newer.
-From the project-07 root in PowerShell, run
+From the project-07 root in PowerShell, run (the engine is already vendored at
+`repos/workadventure`, so there is no submodule step)
 
-    git submodule update --init --depth 1 repos/workadventure
-    wsl -d Debian -- bash workadventure/local.sh check
-    wsl -d Debian -- bash workadventure/local.sh up
+    wsl -d Debian -- bash repos/workadventure/g07/local.sh check
+    wsl -d Debian -- bash repos/workadventure/g07/local.sh up
 
 Keep that terminal open so WSL stays running during dependency installation and play.
 Wait for the game page message, then [open G07](http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj).
@@ -17,11 +17,11 @@ Docker's Started message alone does not mean the web server is ready.
 
 Use a second PowerShell window at the same path for these commands.
 
-    wsl -d Debian -- bash workadventure/local.sh ps
-    wsl -d Debian -- bash workadventure/local.sh logs
-    wsl -d Debian -- bash workadventure/local.sh down
+    wsl -d Debian -- bash repos/workadventure/g07/local.sh ps
+    wsl -d Debian -- bash repos/workadventure/g07/local.sh logs
+    wsl -d Debian -- bash repos/workadventure/g07/local.sh down
 
-The launcher copies the pinned `repos/workadventure` submodule to
+The launcher copies the vendored `repos/workadventure` engine to
 `~/.local/share/g07/workadventure-1.33.11` on first run. It reuses any existing
 development copy there and mounts this project's `room/` read-only.
 The local profile disables OIDC and Matrix chat. The laboratory exit
@@ -32,7 +32,7 @@ and campus desktop require the institutional environment.
 After installation, `local.sh up` also starts the saved desktop. If the room is
 already running and the VM is off, use a second terminal at the project root.
 
-    wsl -d Debian -- bash workadventure/desktop.sh run
+    wsl -d Debian -- bash repos/workadventure/g07/desktop.sh run
 
 Reload the room, stand on a chair until the Kali prompt appears, and press
 **Space**. Click inside the viewer to send keyboard input to the guest. Close
@@ -49,11 +49,12 @@ It cannot reach the company VM. There is no campus assignment or scoring here.
 
 Use Debian WSL2 with writable KVM, QEMU, qemu-img, cpio, gzip, openssl,
 genisoimage (isoinfo), Python 3 and Debian's python3-websockify package.
-Initialize the noVNC client with `git submodule update --init --depth 1 repos/noVNC`.
+The viewer needs the noVNC client at `repos/noVNC`, which is **not vendored on
+this branch yet** — add it (as a subtree, like the engine) before first use.
 In a Debian shell from the project root, set `KALI_ISO` to an existing
 Kali 2025.2 amd64 installer ISO. The script checks the course SHA-256 before use.
 
-    KALI_ISO=/path/to/kali-linux-2025.2-installer-amd64.iso bash workadventure/desktop.sh install
+    KALI_ISO=/path/to/kali-linux-2025.2-installer-amd64.iso bash repos/workadventure/g07/desktop.sh install
 
 The unattended installer builds a separate local XFCE and Firefox desktop.
 It does not run the campus provisioning scripts. Progress is written to
@@ -62,12 +63,14 @@ login password for unlocking XFCE is stored in the private WSL file
 `~/.local/share/g07/desktop/password`. Keep it out of Git.
 The sparse 32 GiB disk is stored in `../.g07-desktop/` relative to the project root.
 Set `G07_STORAGE` to an absolute directory for both install and run to change this.
+On this project's Windows host, point it at the lab's VM folder, e.g.
+`G07_STORAGE=/mnt/e/VirtualBoxDebian/g07-desktop`.
 
 ## WorkAdventure room
 
-The [G07 template](g07.m4) uses the professor's pinned [SUASecLab maps](../repos/maps)
+The [G07 template](g07.m4) uses the professor's [SUASecLab maps](../../maps)
 macros for initialization, exam mode, desk entry and exit, prompts and embedded panels.
-The desk roles follow [the course classroom](../repos/maps/script_snippets/templates/hacking.m4).
+The desk roles follow [the course classroom](../../maps/script_snippets/templates/hacking.m4).
 G07 supplies its own room layout, artwork, local viewer, retry handling and cleanup.
 
 | Mode | Pressing Space at a desk |
@@ -90,7 +93,6 @@ Run from this directory. Edit `g07.m4` for desk behavior. The generated
 To rebuild the script and package with Python 3, Node 18+ and GNU M4 in Debian
 WSL, run the following. This leaves the artwork, preview and tile map alone.
 
-    git submodule update --init ../repos/maps
     python3 build_script.py
 
 To run only the map, walkthrough and mocked integration checks, use

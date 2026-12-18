@@ -6,7 +6,7 @@ import zipfile
 
 root = Path(__file__).resolve().parent
 room = root / "room"
-maps = root.parent / "repos/maps"
+maps = root.parents[1] / "maps"   # repos/maps (this folder is repos/workadventure/g07)
 
 
 def package():
