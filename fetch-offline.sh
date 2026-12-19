@@ -36,7 +36,7 @@ PACKER_VERSION="1.16.3"
 # openssh-client: ssh/scp into the VMs; virt-viewer: open a VM's screen.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
            dnsmasq-base python3 python3-websockify kmod procps iproute2 rsync sudo
-           openssh-client virt-viewer
+           openssh-client virt-viewer m4 nodejs
            systemd systemd-sysv dbus"
 
 # Packages the VMs install from their own ISO. Checked here, so a missing one

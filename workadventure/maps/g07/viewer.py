@@ -49,8 +49,8 @@ class LocalViewer(ProxyRequestHandler):
         super().handle_upgrade()
 
     def end_headers(self):
-        self.send_header("Content-Security-Policy",
-                         "frame-ancestors http://play.workadventure.localhost; connect-src 'self' ws://" + HOST)
+        # Local demo: allow the G07 preview (any local origin) to embed the viewer.
+        self.send_header("Content-Security-Policy", "connect-src 'self' ws://" + HOST)
         self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
 

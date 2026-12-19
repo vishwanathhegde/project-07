@@ -57,11 +57,23 @@ canvas.onclick=e=>{
     if(prev.has(goal))for(let q=goal;q!==pos;q=prev.get(q))route.unshift(q);
 };
 setInterval(()=>{if(route.length&&!dialog.open){pos=route.shift();paint()}},75);
+const KALI="http://127.0.0.1:6087/vnc.html?autoconnect=1&resize=scale&reconnect=1";
 action.onclick=()=>{
     route=[];
     const n=grid[pos];
-    dialog.querySelector("h2").textContent=n>0?"Workstation "+n:n===-3?"Laboratory exit":"G07 room guide";
-    dialog.querySelector("p").textContent=n>0?"In the campus room this desk opens your assigned Kali desktop and course scoreboard. This offline preview has no VM connection.":n===-3?"The campus room returns to laboratory.wam here.":"Click any desk or walk to its chair, then press Space. The exit is at the bottom left.";
+    const h2=dialog.querySelector("h2"), p=dialog.querySelector("p");
+    if(n>0){
+        dialog.style.maxWidth="min(96vw,1040px)";
+        h2.textContent="Workstation "+n+" \u2014 Kali";
+        p.innerHTML='<iframe src="'+KALI+'" style="width:100%;height:60vh;border:0;border-radius:6px;background:#000"></iframe>'+
+            '<br><small>Live Kali VM. If it stays black, the viewer isn\'t running or the browser blocked embedding \u2014 '+
+            '<a href="'+KALI+'" target="_blank" style="color:#54f2ce">open Kali in a new tab</a>. From Kali, ping the target 10.10.10.10.</small>';
+        dialog.showModal();
+        return;
+    }
+    dialog.style.maxWidth="";
+    h2.textContent=n===-3?"Laboratory exit":"G07 room guide";
+    p.textContent=n===-3?"The campus room returns to laboratory.wam here.":"Click any desk or walk to its chair, then press Space. The exit is at the bottom left.";
     dialog.showModal();
 };
 onkeydown=e=>{

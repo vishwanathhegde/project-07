@@ -23,7 +23,7 @@ LAB_USER="${SUDO_USER:-${LAB_USER:-}}"
 # run WorkAdventure. All come from the offline bundle - no Docker install at runtime.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
            dnsmasq-base python3 python3-websockify kmod procps iproute2 rsync sudo
-           openssh-client virt-viewer
+           openssh-client virt-viewer m4 nodejs
            docker-ce docker-ce-cli containerd.io docker-compose-plugin"
 
 echo "==> [1/5] packages from the local bundle (no internet)"
