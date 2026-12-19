@@ -56,15 +56,19 @@ esac
 
 cd "$run"
 compose=(docker compose -p g07local --env-file .env.template -f docker-compose.yaml)
+extra=()
 if [[ "${FULL:-0}" == 1 ]]; then
     # Full stack: OIDC login + Synapse chat stay on.
     compose+=(-f "$here/full.yaml")
 else
-    # Anonymous local play: OIDC off, Synapse disabled.
+    # Anonymous local play: OIDC off, Synapse chat off.
     [[ -f docker-compose-no-oidc.yaml ]] && compose+=(-f docker-compose-no-oidc.yaml)
     compose+=(-f "$here/local.yaml")
+    # deploy.replicas:0 is ignored by `docker compose up` (non-swarm), so actually
+    # drop the heavy, non-essential services with --scale to fit low-RAM hosts.
+    [[ "${1:-}" == up ]] && extra=(--scale synapse=0 --scale oidc-server-mock=0 --scale redisinsight=0)
 fi
-"${compose[@]}" "$@"
+"${compose[@]}" "$@" ${extra[@]+"${extra[@]}"}
 
 if [[ "$mode" == up ]]; then
     echo "WorkAdventure starting (detached). First run builds images (needs internet)."

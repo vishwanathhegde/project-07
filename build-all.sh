@@ -105,14 +105,17 @@ if [ "${TEARDOWN:-0}" != "1" ]; then
     ( cd workadventure/maps/g07 && [ -f room/script.js ] || python3 build_script.py )
     # Desk 'Use desk' viewer: noVNC onto the running Kali VM (needs repos/noVNC + python3-websockify).
     if [ -f repos/noVNC/vnc.html ]; then
-        ( python3 workadventure/maps/g07/viewer.py >/tmp/g07-viewer.log 2>&1 & )
-        echo "  desk viewer: http://127.0.0.1:6087  (logs: /tmp/g07-viewer.log)"
+        viewer_log="$HOME/.local/share/g07/viewer.log"; mkdir -p "$(dirname "$viewer_log")"
+        pgrep -f "g07/viewer.py" >/dev/null \
+            || setsid python3 workadventure/maps/g07/viewer.py >"$viewer_log" 2>&1 </dev/null &
+        echo "  desk viewer: http://127.0.0.1:6087  (logs: $viewer_log)"
     else
         echo "  WARNING: repos/noVNC not vendored - the desk 'Use desk' viewer won't load. Add repos/noVNC (subtree)."
     fi
-    # Start WorkAdventure (Docker) serving the G07 room, full stack (OIDC + Synapse chat).
-    # First run installs the monorepo deps inside the containers (internet, several minutes).
-    FULL=1 bash workadventure/maps/g07/local.sh up
+    # Start WorkAdventure (Docker) serving the G07 room, minimal stack (anonymous:
+    # OIDC login + Synapse chat off) so it fits alongside both VMs on ~8 GB WSL.
+    # Set FULL=1 to run the full stack (OIDC + chat) if you have the memory.
+    FULL="${FULL:-0}" bash workadventure/maps/g07/local.sh up
     echo
     echo "============================================================"
     echo "  Enter the lab through WorkAdventure, walk to a desk, press SPACE for Kali:"
