@@ -47,12 +47,17 @@ for url in https://deb.debian.org https://download.docker.com https://github.com
         || { echo "ERROR: cannot reach $url - the target + Kali builds need internet (see LAB-PLAN.md)"; exit 1; }
 done
 
+# Heavy qcow2 outputs honor $LAB_OUT if set (any output dir outside the repo); else repo-local.
+TARGET_OUT="${LAB_OUT:+$LAB_OUT/target-output}"; TARGET_OUT="${TARGET_OUT:-$PWD/target/output}"
+KALI_OUT="${LAB_OUT:+$LAB_OUT/build-kali}"; KALI_OUT="${KALI_OUT:-$PWD/virtual-machines/build-kali}"
+
 echo "==> [1/5] isolated network"
 bash network/setup-network.sh
 
 # -force: rebuild even if <vm>/output/ already exists from an earlier build.
 echo "==> [2/5] target VM (Debian 13 + RAG stack, 1 vCPU / 4 GB; downloads ~3.5 GB)"
 PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
+    PKR_VAR_output_directory="$TARGET_OUT" \
     packer build -force target/rag.pkr.hcl
 
 echo "==> [3/5] Kali VM (virtual-machines/, build-time internet; offline after)"
@@ -63,12 +68,14 @@ echo "==> [3/5] Kali VM (virtual-machines/, build-time internet; offline after)"
 ( cd virtual-machines \
     && PKR_VAR_iso_url="$PWD/offline/iso/kali-linux-2025.2-installer-amd64.iso" \
        PKR_VAR_ssh_password="$KALI_PASSWORD" \
+       PKR_VAR_output_directory="$KALI_OUT" \
        packer build -force kali.pkr.hcl )
 
 echo "==> [4/5] connectivity test (leaves the lab running)"
-ls -lh target/output/target.qcow2 virtual-machines/build-kali/kali_base.qcow2
+ls -lh "$TARGET_OUT/target.qcow2" "$KALI_OUT/kali_base.qcow2"
 # KEEP=1: after the test passes, leave Kali + target UP on the isolated network
 # so you can use them straight away. Run with TEARDOWN=1 to power them off after.
+export TARGET_IMG="$TARGET_OUT/target.qcow2" KALI_IMG="$KALI_OUT/kali_base.qcow2"
 if [ "${TEARDOWN:-0}" = "1" ]; then
     bash network/test-connectivity.sh
 else
