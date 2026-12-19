@@ -110,8 +110,9 @@ if [ "${TEARDOWN:-0}" != "1" ]; then
     else
         echo "  WARNING: repos/noVNC not vendored - the desk 'Use desk' viewer won't load. Add repos/noVNC (subtree)."
     fi
-    # Start WorkAdventure (Docker) serving the G07 room. First run builds images (internet).
-    bash workadventure/maps/g07/local.sh up
+    # Start WorkAdventure (Docker) serving the G07 room, full stack (OIDC + Synapse chat).
+    # First run installs the monorepo deps inside the containers (internet, several minutes).
+    FULL=1 bash workadventure/maps/g07/local.sh up
     echo
     echo "============================================================"
     echo "  Enter the lab through WorkAdventure, walk to a desk, press SPACE for Kali:"
