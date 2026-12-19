@@ -18,7 +18,7 @@ NET="suaseclab-isolated"
 SUBNET_PREFIX="10.10.10."
 POOL="suaseclab"
 POOL_DIR="/var/lib/libvirt/images/suaseclab"
-TIMEOUT=300   # seconds to wait for boot / DHCP / guest agent
+TIMEOUT="${TIMEOUT:-600}"   # seconds to wait for boot / DHCP / guest agent (Kali+XFCE boots slowly under nested WSL)
 LEASE_SECONDS=3600   # DHCP lease time, see <lease> in net-isolated.xml
 
 TARGET_IMG="${TARGET_IMG:-$ROOT/target/output/target.qcow2}"
