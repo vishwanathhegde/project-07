@@ -1,7 +1,0 @@
-# Websockify binary
-websockify
-
-# JSON configuration files
-*.json
-!package.json
-!package-lock.json
