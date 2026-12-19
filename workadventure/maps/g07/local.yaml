@@ -1,0 +1,36 @@
+services:
+  # Anonymous local rooms do not have the OIDC provider required by Synapse.
+  synapse:
+    deploy:
+      replicas: 0
+  messages:
+    healthcheck:
+      test: ["CMD", "test", "-s", "/usr/src/libs/messages/src/ts-proto-generated/messages.ts"]
+      interval: 5s
+      timeout: 3s
+      retries: 120
+  reverse-proxy:
+    ports: !override
+      - "127.0.0.1:80:80"
+  play:
+    depends_on: &protocol
+      messages:
+        condition: service_healthy
+    ports: !reset []
+    environment:
+      MATRIX_API_URI: ""
+      MATRIX_PUBLIC_URI: ""
+      MATRIX_ADMIN_USER: ""
+      MATRIX_ADMIN_PASSWORD: ""
+      START_ROOM_URL: /_/global/maps.workadventure.localhost/g07/map.tmj
+  maps:
+    volumes:
+      - ${G07_ROOM:?Run local.sh}:/var/www/html/g07:ro
+  back:
+    depends_on: *protocol
+    ports: !reset []
+  map-storage:
+    depends_on: *protocol
+    ports: !reset []
+  uploader:
+    ports: !reset []

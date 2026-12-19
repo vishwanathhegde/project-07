@@ -17,7 +17,7 @@
 #   offline/bin/packer       Packer binary
 #   offline/packer-plugins/  Packer QEMU plugin
 #   target/offline/iso/      Debian 13 netinst ISO (has SSH, ping, sudo)
-#   attacker/offline/iso/    Kali full installer ISO (has every Kali package used)
+#   virtual-machines/offline/iso/  Kali installer ISO (packages come from the mirror at build time)
 #   */SHA256SUMS             checksums of every downloaded file
 #
 # Safe to re-run: files already present with the right checksum are kept.
@@ -35,19 +35,20 @@ PACKER_VERSION="1.16.3"
 # systemd, systemd-sysv and dbus are for very minimal systems that lack them.
 # openssh-client: ssh/scp into the VMs; virt-viewer: open a VM's screen.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
-           dnsmasq-base python3 kmod procps iproute2 rsync sudo
+           dnsmasq-base python3 python3-websockify kmod procps iproute2 rsync sudo
            openssh-client virt-viewer
            systemd systemd-sysv dbus"
 
 # Packages the VMs install from their own ISO. Checked here, so a missing one
 # fails now (online) instead of later during an offline build.
 TARGET_PKGS="openssh-server sudo iputils-ping"
-KALI_PKGS="openssh-server sudo qemu-guest-agent iputils-ping iproute2 nmap curl netcat-traditional"
+# Kali's packages come from its mirror at build time (build-time internet), not
+# from the ISO, so they are not verified on the ISO here.
 
 # folder | file name | urls (tried in order) | sha256 (pinned)
 ISOS=(
   "target/offline/iso|debian-13.8.0-amd64-netinst.iso|https://cdimage.debian.org/cdimage/archive/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso|3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
-  "attacker/offline/iso|kali-linux-2026.3-installer-amd64.iso|https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-amd64.iso https://old.kali.org/kali-images/kali-2026.3/kali-linux-2026.3-installer-amd64.iso|db9cbed33edb45727d16911813c2434fcd1419585007884153be22a03b30ec2f"
+  "virtual-machines/offline/iso|kali-linux-2025.2-installer-amd64.iso|https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso https://cdimage.kali.org/kali-2025.2/kali-linux-2025.2-installer-amd64.iso|5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
 )
 
 echo "==> [0/5] tools needed for fetching (this machine is online)"
@@ -86,7 +87,6 @@ check_iso() {       # $1 = iso, rest = packages that must be in its pool/
     echo "  $(basename "$iso"): all of [$*] present"
 }
 check_iso "$ROOT/target/offline/iso/debian-13.8.0-amd64-netinst.iso" $TARGET_PKGS
-check_iso "$ROOT/attacker/offline/iso/kali-linux-2026.3-installer-amd64.iso" $KALI_PKGS
 
 echo "==> [3/5] host packages + all dependencies (Debian 13 repo)"
 # Resolved against an EMPTY system, so nothing is assumed to be installed.
@@ -96,6 +96,10 @@ TMP=$(mktemp -d)
 mkdir -p "$TMP/lists/partial" "$TMP/cache"
 touch "$TMP/status"
 echo "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main" > "$TMP/sources.list"
+# Docker Engine + compose plugin from download.docker.com, bundled so the host
+# installs them OFFLINE via setup-host.sh (no Docker install or pull at runtime).
+curl -fsSL https://download.docker.com/linux/debian/gpg -o "$TMP/docker.asc"
+echo "deb [arch=amd64 signed-by=$TMP/docker.asc] https://download.docker.com/linux/debian trixie stable" >> "$TMP/sources.list"
 APT=(-o Dir::State="$TMP" -o Dir::State::status="$TMP/status"
      -o Dir::State::Lists="$TMP/lists" -o Dir::Cache="$TMP/cache"
      -o Dir::Cache::archives="$DEBS"
@@ -103,7 +107,8 @@ APT=(-o Dir::State="$TMP" -o Dir::State::status="$TMP/status"
      -o Dir::Etc::preferencesparts=- -o APT::Architecture=amd64
      -o APT::Architectures=amd64 -o Debug::NoLocking=1)
 apt-get "${APT[@]}" update -q
-apt-get "${APT[@]}" install -y -q --download-only --no-install-recommends $HOST_PKGS >/dev/null
+apt-get "${APT[@]}" install -y -q --download-only --no-install-recommends \
+    $HOST_PKGS docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null
 rm -rf "$DEBS/partial" "$DEBS/lock" "$TMP"
 ( cd "$DEBS" && apt-ftparchive packages . > Packages )
 echo "  $(ls "$DEBS"/*.deb | wc -l) .deb files in offline/debs/"
@@ -129,14 +134,14 @@ echo "==> [5/5] Packer QEMU plugin"
 export PACKER_PLUGIN_PATH="$ROOT/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
 mkdir -p "$PACKER_PLUGIN_PATH"
 "$BIN/packer" init target/rag.pkr.hcl
-"$BIN/packer" init attacker/kali.pkr.hcl
+"$BIN/packer" init virtual-machines/kali.pkr.hcl
 
-for d in . target attacker; do
+for d in . target virtual-machines; do
     ( cd "$ROOT/$d/offline" && find . -type f ! -name SHA256SUMS -print0 | sort -z \
         | xargs -0 sha256sum > SHA256SUMS )
     chown -R "$OWNER": "$ROOT/$d/offline"
 done
 echo
-du -sh "$ROOT"/{offline,target/offline,attacker/offline}
+du -sh "$ROOT"/{offline,target/offline,virtual-machines/offline}
 echo "Bundle ready. Copy the whole repo (with the offline/ folders) to the lab machine, then:"
 echo "  sudo bash setup-host.sh && bash build-all.sh   (the target build needs internet)"

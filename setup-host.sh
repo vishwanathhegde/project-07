@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time preparation of a Debian 13 host for this lab, fully OFFLINE:
-# QEMU/KVM, libvirt, Packer, KVM module and groups - all installed from the
+# QEMU/KVM, libvirt, Packer, Docker, KVM module and groups - all installed from the
 # local bundle in offline/ (created once by fetch-offline.sh). Nothing is
 # downloaded.
 #
@@ -19,9 +19,12 @@ LAB_USER="${SUDO_USER:-${LAB_USER:-}}"
     || { echo "ERROR: offline bundle missing - run 'sudo bash fetch-offline.sh' once on an online machine"; exit 1; }
 
 # openssh-client: ssh/scp into the VMs; virt-viewer: open a VM's screen.
+# python3-websockify: the WorkAdventure desk viewer; docker-ce + compose plugin:
+# run WorkAdventure. All come from the offline bundle - no Docker install at runtime.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
-           dnsmasq-base python3 kmod procps iproute2 rsync sudo
-           openssh-client virt-viewer"
+           dnsmasq-base python3 python3-websockify kmod procps iproute2 rsync sudo
+           openssh-client virt-viewer
+           docker-ce docker-ce-cli containerd.io docker-compose-plugin"
 
 echo "==> [1/5] packages from the local bundle (no internet)"
 # apt sees ONLY the bundle: its own sources list and its own package lists,
@@ -58,16 +61,16 @@ echo "==> [3/5] Packer (from the bundle)"
 install -m 0755 "$OFF/bin/packer" /usr/local/bin/packer
 packer version
 
-echo "==> [4/5] libvirt daemon"
+echo "==> [4/5] libvirt + docker daemons"
 if [ -d /run/systemd/system ]; then
-    systemctl enable --now libvirtd.service
-    systemctl is-active libvirtd.service
+    systemctl enable --now libvirtd.service docker.service
+    systemctl is-active libvirtd.service docker.service
 else
-    echo "WARNING: systemd is not running; start libvirtd yourself (e.g. 'libvirtd -d')"
+    echo "WARNING: systemd is not running; start libvirtd and docker yourself"
 fi
 
-echo "==> [5/5] groups for $LAB_USER: libvirt, kvm"
-usermod -aG libvirt,kvm "$LAB_USER"
+echo "==> [5/5] groups for $LAB_USER: libvirt, kvm, docker"
+usermod -aG libvirt,kvm,docker "$LAB_USER"
 id "$LAB_USER"
 
 echo
