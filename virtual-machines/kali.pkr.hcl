@@ -47,6 +47,7 @@ source "qemu" "kali" {
   cpus             = "4"
   memory           = "4096"
   accelerator      = "kvm"
+  qemuargs         = [["-cpu", "host"]]   # host CPU passthrough (x86-64-v2+)
   # Preseed is a template: Packer fills in the lab.env password (user stays
   # "laboratory", which the provisioning scripts hard-code under /home).
   http_content = {

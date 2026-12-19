@@ -64,6 +64,8 @@ source "qemu" "target" {
   net_device       = "virtio-net"
 
   accelerator = "kvm"
+  # Pass the host CPU through so the build VM has x86-64-v2+ (NumPy/Chroma need it).
+  qemuargs    = [["-cpu", "host"]]
   cpus        = 1    # hard limit for the target
   memory      = 4096 # MiB
   headless    = true

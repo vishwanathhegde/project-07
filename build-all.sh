@@ -55,21 +55,29 @@ echo "==> [1/5] isolated network"
 bash network/setup-network.sh
 
 # -force: rebuild even if <vm>/output/ already exists from an earlier build.
-echo "==> [2/5] target VM (Debian 13 + RAG stack, 1 vCPU / 4 GB; downloads ~3.5 GB)"
-PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
-    PKR_VAR_output_directory="$TARGET_OUT" \
-    packer build -force target/rag.pkr.hcl
+echo "==> [2/5] target VM (Debian 13 + RAG stack, 1 vCPU / 4 GB)"
+if [ "${REBUILD:-0}" != 1 ] && [ -f "$TARGET_OUT/target.qcow2" ]; then
+    echo "  reusing existing target.qcow2 (set REBUILD=1 to rebuild; ~15 min)"
+else
+    PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
+        PKR_VAR_output_directory="$TARGET_OUT" \
+        packer build -force target/rag.pkr.hcl
+fi
 
 echo "==> [3/5] Kali VM (virtual-machines/, build-time internet; offline after)"
-# The Kali build embeds the SUASecLab CA cert, generated here if absent (git-ignored).
-( cd virtual-machines/files/ca && [ -f suasploitable_ca.crt ] || bash ca.sh )
-# Build from the LOCAL Kali ISO; the Kali mirror + extra tools download at build time.
-# Password comes from lab.env; the Kali user is "laboratory" (fixed by the scripts).
-( cd virtual-machines \
-    && PKR_VAR_iso_url="$PWD/offline/iso/kali-linux-2025.2-installer-amd64.iso" \
-       PKR_VAR_ssh_password="$KALI_PASSWORD" \
-       PKR_VAR_output_directory="$KALI_OUT" \
-       packer build -force kali.pkr.hcl )
+if [ "${REBUILD:-0}" != 1 ] && [ -f "$KALI_OUT/kali_base.qcow2" ]; then
+    echo "  reusing existing kali_base.qcow2 (set REBUILD=1 to rebuild)"
+else
+    # Embed the SUASecLab CA cert (generated if absent, git-ignored).
+    ( cd virtual-machines/files/ca && [ -f suasploitable_ca.crt ] || bash ca.sh )
+    # Build from the LOCAL Kali ISO; mirror + extra tools download at build time.
+    # Password from lab.env; the Kali user is "laboratory" (fixed by the scripts).
+    ( cd virtual-machines \
+        && PKR_VAR_iso_url="$PWD/offline/iso/kali-linux-2025.2-installer-amd64.iso" \
+           PKR_VAR_ssh_password="$KALI_PASSWORD" \
+           PKR_VAR_output_directory="$KALI_OUT" \
+           packer build -force kali.pkr.hcl )
+fi
 
 echo "==> [4/5] connectivity test (leaves the lab running)"
 ls -lh "$TARGET_OUT/target.qcow2" "$KALI_OUT/kali_base.qcow2"
