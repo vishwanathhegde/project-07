@@ -1,124 +1,173 @@
 #!/usr/bin/env bash
-# Build and test the lab, in order:
-#   1. isolated libvirt network
-#   2. target VM image   (Debian 13 + RAG stack) -> target/output/target.qcow2
-#   3. Kali VM image     (from virtual-machines/, built offline)
-#   4. connectivity test (Kali pings target on the isolated network)
-#   5. WorkAdventure     (serves the G07 room; walk to a desk to open the Kali VM)
-# The host tools, ISOs and Kali build come from the offline/ folders filled
-# once by fetch-offline.sh. EXCEPTION: step 2 needs internet on this host,
-# because target/scripts/01-install-docker.sh downloads the RAG artifacts
-# (images, models, wheels) into the target image. The finished VMs never
-# need internet.
+# bash build-all.sh        Build missing components once, then run in this terminal.
+# bash build-all.sh build  Prepare images and dependencies only (internet allowed).
+# bash build-all.sh run    Cached lab only. Never pull, install or rebuild.
+# bash build-all.sh room   Cached WorkAdventure only, without KVM or a desk VM.
 set -euo pipefail
 cd "$(dirname "$0")"
+mode=${1:-auto}
+case "$mode" in
+    auto|build|run|room) ;;
+    *) echo "Usage: bash build-all.sh [build|run|room]" >&2; exit 2 ;;
+esac
+g07=workadventure/maps/g07
+play=http://play.workadventure.localhost
+maps=http://maps.workadventure.localhost/g07
+url="$play/_/global/maps.workadventure.localhost/g07/map.tmj"
+die() { echo "ERROR: $*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null || die "Missing $1. Check setup-host.sh."; }
 
-# Packer: use the plugin from the bundle, never phone home.
-export PACKER_PLUGIN_PATH="$PWD/offline/packer-plugins"
-export PACKER_CHECKPOINT_DISABLE=1
+# Only one session may own the shared Compose project and transient domains.
+mkdir -p "$HOME/.local/share/g07"
+exec 9>"$HOME/.local/share/g07/lab.lock"
+flock -n 9 || die "Another lab session is active. Stop it with Ctrl+C first."
 
-# ---- preflight
-for cmd in packer virsh qemu-system-x86_64 qemu-img; do
-    command -v "$cmd" >/dev/null || { echo "ERROR: '$cmd' not found - run: sudo bash setup-host.sh"; exit 1; }
-done
-[ -w /dev/kvm ] || { echo "ERROR: /dev/kvm missing or not writable (KVM off, or user not in group 'kvm')"; exit 1; }
-virsh -c qemu:///system uri >/dev/null 2>&1 \
-    || { echo "ERROR: cannot reach qemu:///system (add your user to group 'libvirt', then log in again)"; exit 1; }
-for f in target/offline/iso/debian-13.8.0-amd64-netinst.iso \
-         virtual-machines/offline/iso/kali-linux-2025.2-installer-amd64.iso; do
-    [ -f "$f" ] || { echo "ERROR: $f missing - run 'sudo bash fetch-offline.sh' once on an online machine"; exit 1; }
-done
-[ -d "$PACKER_PLUGIN_PATH/github.com/hashicorp/qemu" ] \
-    || { echo "ERROR: Packer QEMU plugin missing in offline/packer-plugins - run fetch-offline.sh"; exit 1; }
-
-# ---- credentials: only in lab.env (git-ignored, never committed)
-[ -f lab.env ] || { echo "ERROR: lab.env missing - run: cp lab.env.example lab.env  and set the passwords"; exit 1; }
-set -a; . ./lab.env; set +a
-for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
-    [ -n "${!v:-}" ] && [ "${!v}" != "change-me" ] \
-        || { echo "ERROR: set $v in lab.env (it is empty or still 'change-me')"; exit 1; }
-done
-
-# ---- internet for the target's RAG downloads (fail now, not mid-build)
-for url in https://deb.debian.org https://download.docker.com https://github.com \
-           https://ghcr.io/v2/ https://registry-1.docker.io/v2/ https://registry.ollama.ai \
-           https://pypi.org/simple/ http://http.kali.org/kali/; do
-    curl -sS -o /dev/null --max-time 15 "$url" \
-        || { echo "ERROR: cannot reach $url - the target + Kali builds need internet (see LAB-PLAN.md)"; exit 1; }
-done
-
-# Heavy qcow2 outputs honor $LAB_OUT if set (any output dir outside the repo); else repo-local.
-TARGET_OUT="${LAB_OUT:+$LAB_OUT/target-output}"; TARGET_OUT="${TARGET_OUT:-$PWD/target/output}"
-KALI_OUT="${LAB_OUT:+$LAB_OUT/build-kali}"; KALI_OUT="${KALI_OUT:-$PWD/virtual-machines/build-kali}"
-
-echo "==> [1/5] isolated network"
-bash network/setup-network.sh
-
-# -force: rebuild even if <vm>/output/ already exists from an earlier build.
-echo "==> [2/5] target VM (Debian 13 + RAG stack, 1 vCPU / 4 GB)"
-if [ "${REBUILD:-0}" != 1 ] && [ -f "$TARGET_OUT/target.qcow2" ]; then
-    echo "  reusing existing target.qcow2 (set REBUILD=1 to rebuild; ~15 min)"
+if [[ -n ${LAB_OUT:-} ]]; then
+    LAB_OUT=$(realpath -m "$LAB_OUT")
+    TARGET_IMG="$LAB_OUT/target-output/target.qcow2"
+    KALI_IMG="$LAB_OUT/build-kali/kali_base.qcow2"
 else
-    PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
-        PKR_VAR_output_directory="$TARGET_OUT" \
-        packer build -force target/rag.pkr.hcl
+    TARGET_IMG="$PWD/target/output/target.qcow2"
+    KALI_IMG="$PWD/virtual-machines/build-kali/kali_base.qcow2"
 fi
+export TARGET_IMG KALI_IMG
 
-echo "==> [3/5] Kali VM (virtual-machines/, build-time internet; offline after)"
-if [ "${REBUILD:-0}" != 1 ] && [ -f "$KALI_OUT/kali_base.qcow2" ]; then
-    echo "  reusing existing kali_base.qcow2 (set REBUILD=1 to rebuild)"
-else
-    # Embed the SUASecLab CA cert (generated if absent, git-ignored).
-    ( cd virtual-machines/files/ca && [ -f suasploitable_ca.crt ] || bash ca.sh )
-    # Build from the LOCAL Kali ISO; mirror + extra tools download at build time.
-    # Password from lab.env; the Kali user is "laboratory" (fixed by the scripts).
-    ( cd virtual-machines \
-        && PKR_VAR_iso_url="$PWD/offline/iso/kali-linux-2025.2-installer-amd64.iso" \
-           PKR_VAR_ssh_password="$KALI_PASSWORD" \
-           PKR_VAR_output_directory="$KALI_OUT" \
-           packer build -force kali.pkr.hcl )
-fi
-
-echo "==> [4/5] connectivity test (leaves the lab running)"
-ls -lh "$TARGET_OUT/target.qcow2" "$KALI_OUT/kali_base.qcow2"
-# KEEP=1: after the test passes, leave Kali + target UP on the isolated network
-# so you can use them straight away. Run with TEARDOWN=1 to power them off after.
-export TARGET_IMG="$TARGET_OUT/target.qcow2" KALI_IMG="$KALI_OUT/kali_base.qcow2"
-if [ "${TEARDOWN:-0}" = "1" ]; then
-    bash network/test-connectivity.sh
-else
-    KEEP=1 bash network/test-connectivity.sh
-    echo
-    echo "============================================================"
-    echo "  Lab is UP on suaseclab-isolated. Both VMs are running."
-    echo "    open Kali's screen : virt-viewer -c qemu:///system suas-test-kali"
-    echo "    Kali console (text): virsh -c qemu:///system console suas-test-kali"
-    echo "    power the lab off  : virsh -c qemu:///system destroy suas-test-kali; virsh -c qemu:///system destroy suas-test-target"
-    echo "============================================================"
-fi
-
-# WorkAdventure only makes sense while the lab is up (skip it when tearing down).
-if [ "${TEARDOWN:-0}" != "1" ]; then
-    echo "==> [5/5] WorkAdventure (G07 room + desk viewer onto Kali)"
-    # Desk script (room/script.js) from the m4 template; the room art is
-    # pre-generated and committed (build_map.py needs the Consolas font, Windows).
-    ( cd workadventure/maps/g07 && [ -f room/script.js ] || python3 build_script.py )
-    # Desk 'Use desk' viewer: noVNC onto the running Kali VM (needs repos/noVNC + python3-websockify).
-    if [ -f repos/noVNC/vnc.html ]; then
-        viewer_log="$HOME/.local/share/g07/viewer.log"; mkdir -p "$(dirname "$viewer_log")"
-        pgrep -f "g07/viewer.py" >/dev/null \
-            || setsid python3 workadventure/maps/g07/viewer.py >"$viewer_log" 2>&1 </dev/null &
-        echo "  desk viewer: http://127.0.0.1:6087  (logs: $viewer_log)"
-    else
-        echo "  WARNING: repos/noVNC not vendored - the desk 'Use desk' viewer won't load. Add repos/noVNC (subtree)."
+build_vms() {
+    local target_iso=target/offline/iso/debian-13.8.0-amd64-netinst.iso
+    local kali_iso=virtual-machines/offline/iso/kali-linux-2025.2-installer-amd64.iso
+    local v
+    need packer
+    export PACKER_PLUGIN_PATH="$PWD/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
+    [[ -d "$PACKER_PLUGIN_PATH/github.com/hashicorp/qemu" ]] || die "Missing Packer plugin. Run fetch-offline.sh."
+    [[ -f lab.env ]] || die "Copy lab.env.example to lab.env and set the VM credentials."
+    # shellcheck source=lab.env.example
+    . ./lab.env
+    for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
+        [[ -n ${!v:-} && ${!v} != change-me ]] || die "Set $v in lab.env."
+    done
+    if [[ ! -s "$TARGET_IMG" || ${REBUILD:-0} == 1 ]]; then
+        [[ -f "$target_iso" ]] || die "Missing $target_iso. Run fetch-offline.sh."
+        echo "==> Building target (internet required)"
+        PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
+            PKR_VAR_output_directory="$(dirname "$TARGET_IMG")" packer build -force target/rag.pkr.hcl
     fi
-    # Start WorkAdventure (Docker) serving the G07 room, minimal stack (anonymous:
-    # OIDC login + Synapse chat off) so it fits alongside both VMs on ~8 GB WSL.
-    # Set FULL=1 to run the full stack (OIDC + chat) if you have the memory.
-    FULL="${FULL:-0}" bash workadventure/maps/g07/local.sh up
-    echo
-    echo "============================================================"
-    echo "  Enter the lab through WorkAdventure, walk to a desk, press SPACE for Kali:"
-    echo "    http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj"
-    echo "============================================================"
+    if [[ ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 ]]; then
+        [[ -f "$kali_iso" ]] || die "Missing $kali_iso. Run fetch-offline.sh."
+        echo "==> Building Kali (internet required)"
+        (cd virtual-machines/files/ca && { [[ -f suasploitable_ca.crt ]] || bash ca.sh; })
+        kali_iso="$PWD/$kali_iso"
+        (cd virtual-machines && PKR_VAR_iso_url="$kali_iso" \
+            PKR_VAR_ssh_password="$KALI_PASSWORD" PKR_VAR_output_directory="$(dirname "$KALI_IMG")" \
+            packer build -force kali.pkr.hcl)
+    fi
+}
+
+if [[ "$mode" != room ]]; then
+    for cmd in virsh qemu-system-x86_64 qemu-img python3; do need "$cmd"; done
+    [[ -w /dev/kvm ]] || die "KVM unavailable. Check /dev/kvm and your kvm group."
+    virsh -c qemu:///system uri >/dev/null || die "Cannot connect to libvirt."
+    if [[ "$mode" == run ]]; then
+        [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Missing VM images. Run bash build-all.sh build online."
+    elif [[ ! -s "$TARGET_IMG" || ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 ]]; then
+        build_vms
+    fi
+    if [[ ${TEARDOWN:-0} == 1 && "$mode" != build ]]; then
+        bash network/setup-network.sh
+        KEEP=0 bash network/test-connectivity.sh
+        exit
+    fi
+    [[ -f repos/noVNC/vnc.html ]] || die "Missing repos/noVNC/vnc.html for the Kali desk."
+    python3 -c 'import websockify.websocketproxy' || die "Install python3-websockify with setup-host.sh."
 fi
+
+need docker
+need curl
+case "$mode" in
+    build) bash "$g07/local.sh" build; echo "Build complete. Start offline with bash build-all.sh run"; exit 0 ;;
+    auto) bash "$g07/local.sh" prepare ;;
+    run|room) bash "$g07/local.sh" run ;;
+esac
+
+compose_pid=
+viewer_pid=
+lab_up=0
+cleanup() {
+    local rc=$?
+    trap - EXIT
+    trap '' INT TERM HUP
+    set +e
+    echo
+    echo "==> Stopping G07"
+    if [[ -n "$viewer_pid" ]]; then
+        kill "$viewer_pid" 2>/dev/null
+        wait "$viewer_pid" 2>/dev/null
+    fi
+    if [[ -n "$compose_pid" ]]; then
+        kill -TERM "$compose_pid" 2>/dev/null
+        wait "$compose_pid" 2>/dev/null
+        bash "$g07/local.sh" down || rc=1
+    fi
+    if (( lab_up )); then
+        bash network/test-connectivity.sh stop || rc=1
+    fi
+    exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+# Never send local requests through a host proxy or ask public DNS about G07.
+fetch() {
+    curl -q --noproxy '*' --resolve '*:80:127.0.0.1' \
+        --max-time 4 -fs "$@"
+}
+ready() {
+    [[ $(fetch "$play/ping-backs") == pong ]] &&
+        fetch "$url" | grep -i '<!DOCTYPE html>' >/dev/null &&
+        fetch -o /dev/null "$maps/map.tmj" &&
+        fetch -o /dev/null "$maps/script.js" &&
+        fetch -o /dev/null "$maps/g07.png"
+}
+open_room() {
+    [[ ${OPEN_BROWSER:-1} == 1 ]] || return 0
+    if command -v powershell.exe >/dev/null && [[ -n ${WSL_DISTRO_NAME:-} ]]; then
+        powershell.exe -NoProfile -NonInteractive -Command "Start-Process '$url'" 9>&-
+    elif command -v xdg-open >/dev/null && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+        xdg-open "$url" 9>&- >/dev/null 2>&1 &
+    fi
+}
+
+echo "==> Starting WorkAdventure offline. Press Ctrl+C to stop the session."
+bash "$g07/local.sh" serve &
+compose_pid=$!
+deadline=$((SECONDS + ${WA_TIMEOUT:-240}))
+until ready; do
+    kill -0 "$compose_pid" 2>/dev/null || die "WorkAdventure exited during startup. Check the logs above."
+    (( SECONDS < deadline )) || die "G07 did not become ready. Check the Compose logs above."
+    sleep 2
+done
+echo
+echo "  WorkAdventure is ready. Press Ctrl+C here to stop."
+echo "  $url"
+echo
+open_room || echo "Open the link above in your browser."
+
+if [[ "$mode" != room ]]; then
+    echo "==> Starting the isolated lab. Wait for 'Desks ready' before pressing SPACE."
+    bash network/setup-network.sh
+    KEEP=1 bash network/test-connectivity.sh
+    lab_up=1
+    python3 -u "$g07/viewer.py" &
+    viewer_pid=$!
+    deadline=$((SECONDS + 20))
+    until fetch -o /dev/null http://127.0.0.1:6087/vnc.html; do
+        kill -0 "$viewer_pid" 2>/dev/null || die "Desk viewer failed. Check port 6087."
+        (( SECONDS < deadline )) || die "Desk viewer did not start."
+        sleep 1
+    done
+    echo "  Desks ready. Walk to a desk and press SPACE to open Kali."
+    echo "  $url"
+fi
+echo "  Press Ctrl+C to stop."
+wait -n "$compose_pid" ${viewer_pid:+"$viewer_pid"}

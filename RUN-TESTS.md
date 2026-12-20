@@ -47,28 +47,18 @@ packer init target/rag.pkr.hcl   && packer validate target/rag.pkr.hcl
 packer init attacker/kali.pkr.hcl && packer validate attacker/kali.pkr.hcl
 ```
 
-## 2. Build everything and run the test
+## 2. Build and run the lab
 
 ```bash
-bash build-all.sh
+bash build-all.sh build    # online setup
+bash build-all.sh run      # offline session
 ```
 
-In order:
-
-1. `network/setup-network.sh` defines, starts and autostarts
-   `suaseclab-isolated` (10.10.10.0/24).
-2. Packer installs the Debian 13 target, then runs
-   `target/scripts/01-install-docker.sh`, `02-deploy-openwebui.sh` and
-   `03-seed-tickets.py` inside it, which produces
-   `target/output/target.qcow2`. Script 01 downloads about 3.5 GB, so this
-   step **needs internet** and takes roughly 30–60 min on 1 vCPU.
-3. Packer installs Kali from the official netinst ISO, which produces
-   `output/kali/kali.qcow2`. Takes about 20–40 min.
-4. `network/test-connectivity.sh` runs. See step 3.
-
-ISOs are cached in `~/.cache/packer/`, so later builds don't download them again.
-The builds run headless. To watch an installer, connect a VNC viewer to the
-`vnc://127.0.0.1:59xx` address that Packer prints.
+The single command `bash build-all.sh` also builds missing components before
+starting the session. WorkAdventure opens first. Choose an avatar and wait for
+**Desks ready** after the connectivity test. Press **Space** at a desk and
+confirm that the Kali screen opens inside the room. Press **Ctrl+C** in the
+launcher terminal to end the session before running standalone tests.
 
 ## 3. The connectivity test (repeat it any time)
 
@@ -83,7 +73,7 @@ What it proves, step by step:
 | 1 | Starts the target on `suaseclab-isolated` and waits for a *fresh* DHCP lease (one granted after the VM started) | no IP, or IP not in 10.10.10.0/24 ("network broken") |
 | 2 | Starts Kali on the same network, waits for its fresh lease, then waits until Kali really has that IP on `eth0` | Kali gets no IP |
 | 3 | Runs `ping -c 3 <target IP>` **inside Kali** (through qemu-guest-agent), up to 5 attempts | no reply |
-| info | Kali pings `1.1.1.1` to show there's no internet | doesn't affect PASS/FAIL |
+| Preflight | Checks libvirt network XML before starting either VM | forwarding is enabled |
 
 The script exits with code `0` on PASS and `1` on FAIL, so you can use it in
 other scripts or CI.
@@ -108,11 +98,10 @@ PING 10.10.10.10 (10.10.10.10) 56(84) bytes of data.
 --- 10.10.10.10 ping statistics ---
 3 packets transmitted, 3 received, 0% packet loss, time 2036ms
 
-[test] info: Kali -> internet (1.1.1.1), expected to be unreachable
 ------------------------------------------------------------
   target IP : 10.10.10.10
   kali   IP : 10.10.10.20
-  internet  : unreachable (isolated, as intended)
+  network   : suaseclab-isolated (no forwarding)
 ------------------------------------------------------------
 RESULT: PASS - Kali (10.10.10.20) reached target (10.10.10.10)
 [test] tearing down test VMs
@@ -141,7 +130,7 @@ virsh -c qemu:///system destroy suas-test-target
 | repeat the test only | `bash network/test-connectivity.sh` |
 | rebuild only the target | `packer build -force target/rag.pkr.hcl`, then the test |
 | rebuild only Kali | `packer build -force attacker/kali.pkr.hcl`, then the test |
-| rebuild everything and test | `bash build-all.sh` |
+| rebuild both VMs and WorkAdventure | `REBUILD=1 bash build-all.sh build` |
 | apply an edited `net-isolated.xml` | `bash network/setup-network.sh --recreate` |
 
 ## 5. Full cleanup (back to a clean host)

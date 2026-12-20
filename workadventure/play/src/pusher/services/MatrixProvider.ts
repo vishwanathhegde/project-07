@@ -38,6 +38,9 @@ class MatrixProvider {
     private adminRateLimitOverridePromise: Promise<void> | undefined;
 
     constructor() {
+        if (!MATRIX_API_URI || !MATRIX_ADMIN_USER || !MATRIX_ADMIN_PASSWORD) {
+            return;
+        }
         this.ensureAdminRateLimitOverridden().catch((error) => {
             console.error("Failed to override admin account ratelimit:", error);
         });

@@ -15,11 +15,14 @@ Stack: QEMU + KVM, Packer, libvirt, bash/python. Host: Debian 13 (amd64).
 
 ### Offline by design
 
-Internet is used in **two** places:
+Only setup and builds use the internet.
 
 1. `fetch-offline.sh` downloads the host tools and ISOs into `offline/`
    folders next to what uses them.
-2. The **target build** (inside `build-all.sh`) runs
+2. The Kali build fetches packages. The WorkAdventure build caches Docker
+   images, npm packages, generated messages, translations and the iframe API
+   under Docker and `~/.local/share/g07/`.
+3. The **target build** (inside `build-all.sh`) runs
    `target/scripts/01-install-docker.sh` in the VM. It downloads the RAG stack
    straight into the target image: Docker, CPU-only Ollama, the Open WebUI
    0.8.12-slim and ChromaDB 1.5.2 images, the `qwen2.5:0.5b` (~398 MB) and
@@ -47,11 +50,28 @@ account becomes the admin.
 sudo bash fetch-offline.sh   # ONCE, on an online Debian 13 machine
 sudo bash setup-host.sh      # offline: QEMU/KVM, libvirt, Packer from the bundle; then log out/in
 cp lab.env.example lab.env   # set the VM users/passwords (git-ignored, never committed)
-bash build-all.sh            # network -> target (needs internet) -> Kali -> test
+bash build-all.sh            # build missing components, then start the foreground session
 ```
 
-`build-all.sh` ends with `RESULT: PASS` or `RESULT: FAIL`. To repeat only the
-test: `bash network/test-connectivity.sh`.
+On Debian or in the Debian13 WSL terminal, run from the project directory
+(`cd ~/project-07` for the WSL copy). Keep the terminal open. The launcher
+prints the [G07 room link](http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj)
+and tries to open it when the room responds. Choose an avatar. Sign-in, chat
+and camera setup are off by default. After **Desks ready**, walk to a desk
+and press **Space** to open Kali inside WorkAdventure.
+
+Press **Ctrl+C** in that terminal to stop WorkAdventure, the viewer and both
+VMs. Session changes on the temporary VM disks are discarded. The base images
+and WorkAdventure cache remain for the next run.
+
+| Command | Behavior |
+|---|---|
+| `bash build-all.sh build` | Prepare the VM images and WorkAdventure dependencies online, then exit |
+| `bash build-all.sh run` | Run offline and fail if the required cache is missing |
+| `bash build-all.sh room` | Open cached WorkAdventure alone without starting VMs or the viewer |
+| `OPEN_BROWSER=0 bash build-all.sh run` | Print the link without opening a browser |
+| `G07_CHAT=true bash build-all.sh run` | Enable local proximity chat |
+| `TEARDOWN=1 bash build-all.sh run` | Test VM connectivity and exit |
 
 Step-by-step instructions and troubleshooting: [RUN-TESTS.md](RUN-TESTS.md).
 What `setup-host.sh` does: [HOST-SETUP.md](HOST-SETUP.md).
@@ -61,7 +81,7 @@ What `setup-host.sh` does: [HOST-SETUP.md](HOST-SETUP.md).
 ```
 fetch-offline.sh                one-time download of host tools and ISOs
 setup-host.sh                   offline host prep: KVM, QEMU, libvirt, Packer, groups
-build-all.sh                    network -> target (needs internet) -> Kali -> test
+build-all.sh                    build, run and stop the G07 lab
 lab.env.example                 template for lab.env (VM users/passwords)
 lab.env                         YOUR credentials                    (git-ignored, never committed)
 network/kali-run.sh             run a command inside Kali from the host (guest agent)

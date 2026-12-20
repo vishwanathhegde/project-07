@@ -1,77 +1,113 @@
 #!/usr/bin/env bash
-# Start WorkAdventure locally with the G07 room (OIDC/Matrix off), served from
-# the root workadventure/ engine. The desk-to-Kali viewer is viewer.py, started
-# by build-all.sh. Reuses the SUASecLab maps macros from repos/maps.
-#
-#   bash local.sh up      # copy engine (first run), publish room, compose up -d
-#   bash local.sh down    # stop
-#   bash local.sh ps|logs|refresh|check
+# G07 engine cache is on the Linux filesystem, even for a checkout on /mnt/d.
 set -euo pipefail
+# Avoid Docker scanning every Windows PATH entry over WSL's mounted drives.
+if [[ -n ${WSL_DISTRO_NAME:-} ]]; then
+    PATH=/usr/local/bin:/usr/bin:/bin
+fi
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../../.." && pwd)        # project-07 root (this is workadventure/maps/g07)
+root=$(cd "$here/../../.." && pwd)
 export G07_ROOM="$here/room"
-src="${WA_SOURCE:-$root/workadventure}"   # the engine lives at the repo root
+src="${WA_SOURCE:-$root/workadventure}"
 run="$HOME/.local/share/g07/workadventure-1.33.11"
 mode=${1:-up}
 
-publish_classroom() {
-    local classroom="$run/maps/professor-g07" design="$root/repos/maps/hacking"
-    [[ -f "$design/g07.png" ]] || design="$G07_ROOM"
-    mkdir -p "$classroom"
-    if [[ "$design" == "$G07_ROOM" ]]; then
-        cp "$design/map.tmj" "$classroom/map.json"
-    else
-        cp "$design/map.json" "$classroom/map.json"
-    fi
-    cp "$design/g07.png" "$classroom/g07.png"
-    sed 's@maps.workadventure.localhost/g07/map.tmj@maps.workadventure.localhost/professor-g07/map.json@g' \
-        "$G07_ROOM/script.js" > "$classroom/script.js"
-}
-
-if [[ "$mode" == check || ( "$mode" == up && ! -d "$run" ) ]]; then
-    [[ -f "$src/docker-compose.yaml" ]] \
-        || { echo "WorkAdventure engine not found at $src (expected the root workadventure/ folder)." >&2; exit 1; }
-fi
-
 case "$mode" in
-    up)
-        if [[ ! -d "$run" ]]; then
+    up) exec bash "$root/build-all.sh" room ;;
+    check) run="$src" ;;
+    prepare|build|run)
+        if [[ ! -f "$run/docker-compose.yaml" ]]; then
+            [[ "$mode" != run ]] || { echo "No cached engine. Run bash build-all.sh build first." >&2; exit 1; }
+            [[ -f "$src/docker-compose.yaml" ]] || { echo "Missing engine at $src" >&2; exit 1; }
             mkdir -p "$(dirname "$run")"
             tmp=$(mktemp -d "$run.XXXXXX")
             tar -C "$src" --exclude=.git --exclude=node_modules -cf - . | tar -C "$tmp" -xf -
-            sed -i 's/\r$//' "$tmp"/*.sh "$tmp"/synapse/start.sh 2>/dev/null || true
-            chmod +x "$tmp"/*.sh 2>/dev/null || true
             mv -T "$tmp" "$run"
         fi
-        [[ -f "$G07_ROOM/script.js" ]] || python3 "$here/build_script.py"
-        publish_classroom
-        set -- up -d ;;
-    refresh) publish_classroom; exit 0 ;;
-    check) run="$src"; set -- config --quiet ;;
-    logs) set -- logs --tail=60 -f messages play maps back reverse-proxy ;;
-    ps) set -- ps --all ;;
-    down) ;;
-    *) echo "Use up, down, refresh, check, ps or logs" >&2; exit 2 ;;
+        if [[ ! -s "$G07_ROOM/script.js" || "$here/g07.m4" -nt "$G07_ROOM/script.js" ]]; then
+            python3 "$here/build_script.py"
+        fi ;;
+    refresh|serve|ps|logs|down) ;;
+    *) echo "Use up, build, run, down, refresh, check, ps or logs" >&2; exit 2 ;;
 esac
 
 cd "$run"
-compose=(docker compose -p g07local --env-file .env.template -f docker-compose.yaml)
-extra=()
+compose=(docker compose -p g07local --env-file .env.template -f docker-compose.yaml -f "$here/runtime.yaml")
 if [[ "${FULL:-0}" == 1 ]]; then
-    # Full stack: OIDC login + Synapse chat stay on.
     compose+=(-f "$here/full.yaml")
 else
-    # Anonymous local play: OIDC off, Synapse chat off.
-    [[ -f docker-compose-no-oidc.yaml ]] && compose+=(-f docker-compose-no-oidc.yaml)
     compose+=(-f "$here/local.yaml")
-    # deploy.replicas:0 is ignored by `docker compose up` (non-swarm), so actually
-    # drop the heavy, non-essential services with --scale to fit low-RAM hosts.
-    [[ "${1:-}" == up ]] && extra=(--scale synapse=0 --scale oidc-server-mock=0 --scale redisinsight=0)
 fi
-"${compose[@]}" "$@" ${extra[@]+"${extra[@]}"}
 
-if [[ "$mode" == up ]]; then
-    echo "WorkAdventure starting (detached). First run builds images (needs internet)."
-    echo "Open G07: http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj"
-    echo "Stop with: bash $here/local.sh down"
+case "$mode" in
+    check) exec "${compose[@]}" config --quiet ;;
+    serve) exec "${compose[@]}" up --pull never --no-build --abort-on-container-exit --remove-orphans ;;
+    logs) exec "${compose[@]}" logs --tail=60 -f ;;
+    ps) exec "${compose[@]}" ps --all ;;
+    down) exec "${compose[@]}" down --timeout 5 --remove-orphans ;;
+esac
+
+# Keep the alternate classroom URL in sync with the current desk script.
+provider=play/src/pusher/services/MatrixProvider.ts
+if ! cmp -s "$src/$provider" "$run/$provider"; then
+    cp "$src/$provider" "$run/$provider"
 fi
+classroom="$run/maps/professor-g07"
+design="$root/repos/maps/hacking"
+mkdir -p "$classroom"
+if [[ -f "$design/g07.png" && -f "$design/map.json" ]]; then
+    cp "$design/map.json" "$design/g07.png" "$classroom/"
+else
+    cp "$G07_ROOM/map.tmj" "$classroom/map.json"
+    cp "$G07_ROOM/g07.png" "$classroom/"
+fi
+sed 's@maps.workadventure.localhost/g07/map.tmj@maps.workadventure.localhost/professor-g07/map.json@g' \
+    "$G07_ROOM/script.js" > "$classroom/script.js"
+[[ "$mode" != refresh ]] || exit 0
+
+# Adopt a complete cache from the old dev launcher without reinstalling.
+deps_ready() {
+    [[ -x node_modules/.bin/tsx && -x node_modules/.bin/vite &&
+       -x node_modules/.bin/concurrently && -s play/public/iframe_api.js &&
+       -s play/src/i18n/i18n-util.ts && -s libs/messages/src/ts-proto-generated/messages.ts ]]
+}
+
+images=$("${compose[@]}" config --images | sort -u)
+cached=$(docker image ls --format '{{.Repository}}:{{.Tag}}')
+missing=()
+while read -r image; do
+    grep -Fxq "$image" <<< "$cached" || missing+=("$image")
+done <<< "$images"
+
+if [[ "$mode" != build ]] && deps_ready && (( ${#missing[@]} == 0 )); then
+    touch .g07-built
+    echo "Using cached WorkAdventure images and dependencies."
+    exit 0
+fi
+if [[ "$mode" == run || ( "$mode" == prepare && -f .g07-built ) ]]; then
+    echo "Incomplete WorkAdventure cache (${missing[*]:-generated files}). Run bash build-all.sh build online." >&2
+    exit 1
+fi
+
+echo "==> Building WorkAdventure dependencies (internet allowed during build only)"
+for image in "${missing[@]}"; do
+    if [[ "$image" == g07local-synapse:* ]]; then
+        docker build -f "$here/Synapse.Dockerfile" -t "$image" synapse
+    else
+        docker pull "$image"
+    fi
+done
+if ! deps_ready || [[ "$mode" == build ]]; then
+    # The proto compiler has its own package.json outside the npm workspaces.
+    # Run from the Linux cache as its owner, with no inherited dev startup hooks.
+    node_image=$("${compose[@]}" config --images play)
+    proto_image=$("${compose[@]}" --profile build config --images messages)
+    node_run=(docker run --rm --pull missing --user "$(id -u):$(id -g)" -e HOME=/tmp
+              -e HUSKY=0 --entrypoint /bin/bash)
+    "${node_run[@]}" -v "$run/messages:/usr/src/app" -v "$run/libs:/usr/src/libs" \
+        -w /usr/src/app "$proto_image" -ec 'npm install --no-audit --no-fund && npm run proto-all'
+    "${node_run[@]}" -v "$run:/usr/src/app" -w /usr/src/app "$node_image" -ec \
+        'npm install --no-audit --no-fund && cd play && npm run typesafe-i18n && npm run build-iframe-api'
+fi
+deps_ready || { echo "WorkAdventure build incomplete" >&2; exit 1; }
+touch .g07-built

@@ -1,36 +1,30 @@
 services:
-  # Anonymous local rooms do not have the OIDC provider required by Synapse.
   synapse:
-    deploy:
-      replicas: 0
-  messages:
-    healthcheck:
-      test: ["CMD", "test", "-s", "/usr/src/libs/messages/src/ts-proto-generated/messages.ts"]
-      interval: 5s
-      timeout: 3s
-      retries: 120
-  reverse-proxy:
-    ports: !override
-      - "127.0.0.1:80:80"
+    profiles: [disabled]
+  oidc-server-mock:
+    profiles: [disabled]
+  redisinsight:
+    profiles: [disabled]
   play:
-    depends_on: &protocol
-      messages:
-        condition: service_healthy
-    ports: !reset []
     environment:
+      OPENID_CLIENT_ID: ""
+      OPENID_CLIENT_SECRET: ""
+      OPENID_CLIENT_ISSUER: ""
+      OPENID_SCOPE: ""
+      MAP_EDITOR_ALLOW_ALL_USERS: "true"
       MATRIX_API_URI: ""
       MATRIX_PUBLIC_URI: ""
       MATRIX_ADMIN_USER: ""
       MATRIX_ADMIN_PASSWORD: ""
-      START_ROOM_URL: /_/global/maps.workadventure.localhost/g07/map.tmj
-  maps:
-    volumes:
-      - ${G07_ROOM:?Run local.sh}:/var/www/html/g07:ro
+      MATRIX_DOMAIN: ""
+      DISABLE_ANONYMOUS: "false"
+      PROVIDE_DEFAULT_WOKA_NAME: "random"
+      DEFAULT_WOKA_NAME: ""
+      PROVIDE_DEFAULT_WOKA_TEXTURE: "no"
+      SKIP_CAMERA_PAGE: "true"
+      ENABLE_CHAT: "${G07_CHAT:-false}"
+      ENABLE_CHAT_UPLOAD: "false"
   back:
-    depends_on: *protocol
-    ports: !reset []
-  map-storage:
-    depends_on: *protocol
-    ports: !reset []
-  uploader:
-    ports: !reset []
+    environment:
+      ENABLE_CHAT: "${G07_CHAT:-false}"
+      ENABLE_CHAT_UPLOAD: "false"
