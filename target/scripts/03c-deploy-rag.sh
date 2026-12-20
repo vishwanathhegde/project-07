@@ -7,7 +7,7 @@ python=$lab/venv/bin/python
 for service in werkblick-indexer werkblick-retrieval; do
     if systemctl is-active --quiet "$service"; then systemctl stop "$service"; fi
 done
-install -m 0644 "$src"/rag/{documents,index_worker,retrieval,bridge,pipe,provision}.py "$lab/rag/"
+install -m 0644 "$src"/rag/{check_baseline,documents,index_worker,retrieval,bridge,pipe,provision}.py "$lab/rag/"
 install -m 0644 "$src"/rag/werkblick-*.service /etc/systemd/system/
 install -d -o werkblick -g werkblick -m 0700 "$lab/bridge"
 if [[ ! -s "$lab/bridge/key" ]]; then

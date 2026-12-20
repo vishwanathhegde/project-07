@@ -42,6 +42,13 @@ $VIRSH uri >/dev/null 2>&1 || fail "cannot reach qemu:///system (is your user in
 [ "$($VIRSH net-info "$NET" 2>/dev/null | awk '/^Active:/ {print $2}')" = "yes" ] \
     || fail "network $NET not running - run network/setup-network.sh"
 
+# The evaluation pair has the same DHCP reservations. Never boot a second pair.
+for domain in $($VIRSH list --name); do
+    if $VIRSH domiflist "$domain" | grep -qw "$NET"; then
+        fail "isolated network in use by $domain"
+    fi
+done
+
 # ---------------------------------------------------------------- storage
 # A libvirt-owned pool avoids permission problems: qemu (running as
 # libvirt-qemu) usually cannot read images inside a user's home directory.
@@ -105,37 +112,13 @@ make_overlay kali-run.qcow2   kali-base.qcow2   "$KALI_IMG"
 start_vm() {        # $1 name, $2 vcpus, $3 MiB, $4 volume, $5 mac
     local xml
     xml=$(mktemp)
-    cat > "$xml" <<EOF
-<domain type="kvm">
-  <name>$1</name>
-  <vcpu>$2</vcpu>
-  <memory unit="MiB">$3</memory>
-  <os><type arch="x86_64">hvm</type></os>
-  <features><acpi/><apic/></features>
-  <cpu mode="host-passthrough"/>
-  <devices>
-    <disk type="volume" device="disk">
-      <driver name="qemu" type="qcow2"/>
-      <source pool="$POOL" volume="$4"/>
-      <target dev="vda" bus="virtio"/>
-    </disk>
-    <interface type="network">
-      <source network="$NET"/>
-      <mac address="$5"/>
-      <model type="virtio"/>
-    </interface>
-    <channel type="unix">
-      <target type="virtio" name="org.qemu.guest_agent.0"/>
-    </channel>
-    <serial type="pty"/>
-    <console type="pty"/>
-    <!-- A VGA device is required: without any video device the guests hang
-         at 100% CPU during early boot. VNC is local-only, for watching. -->
-    <video><model type="vga"/></video>
-    <graphics type="vnc" listen="127.0.0.1"/>
-  </devices>
-</domain>
-EOF
+    python3 - "$ROOT/network/guest.xml" "$1" "$2" "$3" "$4" "$5" "$POOL" "$NET" > "$xml" <<'PY'
+import sys, uuid
+_, path, name, cpus, memory, volume, mac, pool, net = sys.argv
+with open(path) as template:
+    print(template.read().format(name=name, uuid=uuid.uuid4(), cpus=cpus, memory=memory,
+                                 volume=volume, mac=mac, pool=pool, net=net))
+PY
     $VIRSH create "$xml" >/dev/null
     rm -f "$xml"
 }

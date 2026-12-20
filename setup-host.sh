@@ -20,7 +20,7 @@ LAB_USER="${SUDO_USER:-${LAB_USER:-}}"
 
 # openssh-client: ssh/scp into the VMs; virt-viewer: open a VM's screen.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
-           dnsmasq-base python3 kmod procps iproute2 rsync sudo
+           dnsmasq-base python3 python3-venv git kmod procps iproute2 rsync sudo
            openssh-client virt-viewer"
 
 echo "==> [1/5] packages from the local bundle (no internet)"

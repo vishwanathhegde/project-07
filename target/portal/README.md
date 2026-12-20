@@ -32,7 +32,7 @@ export PACKER_PLUGIN_PATH="$PWD/offline/packer-plugins" PACKER_CHECKPOINT_DISABL
 PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" packer build -force target/rag.pkr.hcl
 ```
 
-This changes the base image. Existing running disks do not acquire the new service automatically. On a disposable test host, run `KEEP=1 bash network/test-connectivity.sh` to boot both guests for manual checks. This test reuses newer libvirt base volumes and recreates the writable test overlays. Save any needed data first. Reboot the same guest to test persistence. An in-place upgrade on a temporary overlay disappears when the overlay is replaced.
+This changes the base image. Existing running disks do not acquire the new service automatically. For an assessment deployment use the [host controller](../../evaluation/README.md). Only on an unused legacy test network, run `KEEP=1 bash network/test-connectivity.sh` to boot both guests for manual checks. This test reuses newer libvirt base volumes and recreates the writable test overlays. Save any needed data first. Reboot the same guest to test persistence. An in-place upgrade on a temporary overlay disappears when the overlay is replaced.
 
 ## Upgrade a seeded Debian target in place
 

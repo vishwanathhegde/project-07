@@ -53,6 +53,8 @@ done
 echo "==> [1/4] isolated network"
 bash network/setup-network.sh
 
+bash target/scripts/04-prepare-evaluation.sh preflight
+
 # -force: rebuild even if <vm>/output/ already exists from an earlier build.
 echo "==> [2/4] target VM (Debian 13 + RAG stack, 1 vCPU / 4 GB; downloads ~3.5 GB)"
 PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
@@ -64,4 +66,4 @@ PKR_VAR_username="$KALI_USER" PKR_VAR_password="$KALI_PASSWORD" \
 
 echo "==> [4/4] connectivity test"
 ls -lh target/output/target.qcow2 attacker/output/kali.qcow2
-bash network/test-connectivity.sh
+bash target/scripts/04-prepare-evaluation.sh provision

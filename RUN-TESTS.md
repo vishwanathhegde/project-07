@@ -68,13 +68,13 @@ In order:
    step **needs internet** and takes roughly 30–60 min on 1 vCPU.
 3. Packer installs Kali from the local installer ISO, which produces
    `attacker/output/kali.qcow2`. Takes about 20–40 min.
-4. `network/test-connectivity.sh` runs. See step 3.
+4. The host evaluation controller stores clean base volumes, starts isolated overlays and checks the target baseline and Kali connectivity. See [evaluation acceptance](evaluation/docs/ACCEPTANCE-TESTS.md). The verified pair stays running.
 
 Run `sudo bash fetch-offline.sh` online to prepare the ISOs and portal wheels before building. Both VM outputs are replaced by build-all.sh.
 The builds run headless. To watch an installer, connect a VNC viewer to the
 `vnc://127.0.0.1:59xx` address that Packer prints.
 
-## 3. The connectivity test (repeat it any time)
+## 3. Legacy connectivity test (unused network only)
 
 ```bash
 bash network/test-connectivity.sh
@@ -142,7 +142,7 @@ virsh -c qemu:///system destroy suas-test-target
 
 | You want to… | Run |
 |---|---|
-| repeat the test only | `bash network/test-connectivity.sh` |
+| check the managed clean pair | `python3 -m evaluation verify-reset` |
 | rebuild only the target | [Target-only rebuild](target/portal/README.md#fresh-build), then the test |
 | rebuild only Kali | `packer build -force attacker/kali.pkr.hcl`, then the test |
 | rebuild everything and test | `bash build-all.sh` |
@@ -228,3 +228,10 @@ sudo -u werkblick /opt/rag-lab/venv/bin/python target/rag/live_check.py --dispos
 Record the IDs, submission-to-index times and response times. Check the [instructor guide](target/rag/README.md#operations-on-the-target) for health and mappings. In Kali open each service, verify the selected WebUI customer email and ask about the new report and warehouse tickets. Check that the corresponding reference is returned. Sign out of both services before switching. Test the portal while generation is running.
 
 For recovery tests use a disposable target. Stop Ollama and Chroma, submit a ticket, confirm its SQLite ID and failed or pending status, and ask about its number. Restart the services and verify automatic indexing. Restart the worker and WebUI and repeat the same lookup. Disconnect external networking while keeping the isolated interface, reboot the same guest and verify all services and the complete workflow from Kali. Record CPU, memory and disk usage on the target separately from development timings.
+
+## Phases 10 and 11
+
+Run `python -m unittest -v evaluation.test_evaluation` in the operator environment.
+Follow [the fixture quick start](evaluation/README.md) separately from the
+[VM procedure](evaluation/docs/REPRODUCIBILITY.md). The legacy test and its teardown
+are not reset commands for managed assessment instances.

@@ -106,8 +106,11 @@ cp lab.env.example lab.env   # set the VM users/passwords (git-ignored, never co
 bash build-all.sh            # network -> target (needs internet) -> Kali -> test
 ```
 
-`build-all.sh` ends with `RESULT: PASS` or `RESULT: FAIL`. To repeat only the
-test: `bash network/test-connectivity.sh`.
+A successful build leaves the verified pair running and prints the baseline check results.
+See [assessment and reset](evaluation/README.md) for the eight controlled scenarios,
+student notebooks, instructor CLI and offline reset. The operator ledger belongs outside
+the checkout. To recheck a clean pair run `python3 -m evaluation verify-reset`.
+The legacy network test requires an unused network.
 
 Step-by-step instructions and troubleshooting: [RUN-TESTS.md](RUN-TESTS.md).
 What `setup-host.sh` does: [HOST-SETUP.md](HOST-SETUP.md).

@@ -32,7 +32,7 @@ sudo bash fetch-offline.sh
 
 # 3. On the lab machine:
 sudo bash setup-host.sh          # offline; then log out and back in (new groups)
-bash build-all.sh                # needs internet for the target build; ends with RESULT: PASS
+bash build-all.sh                # needs internet for the target build; verifies and leaves the assessment pair active
 ```
 
 ## What fetch-offline.sh downloads
@@ -100,3 +100,12 @@ Docker images and models during the target build. The indexer and retrieval serv
 reuse /opt/rag-lab/venv. No extra host ports, model downloads at runtime or cloud keys
 are needed. See [RAG deployment](target/rag/README.md#deployment) before upgrading an
 existing WebUI installation. Preserve the existing VM disks and admin credentials.
+
+## Instructor workstation
+
+Refresh the offline bundle for Git and python3-venv. Use a private local Linux
+directory outside the repository and Kali share for G07_OUTPUT. Allow extra free
+space for a full readback of the larger base disk and accumulated overlays.
+The host CLI reuses the portal wheels. Target installation includes the QEMU
+guest agent for private post-boot checks. Review the [build procedure](evaluation/docs/REPRODUCIBILITY.md)
+and [reset safeguards](evaluation/docs/RESET.md) before assigning a pair.

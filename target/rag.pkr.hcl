@@ -125,8 +125,33 @@ build {
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/"
-    destination = "/tmp/werkblick/scripts"
+    source      = "${path.root}/scripts/01-install-docker.sh"
+    destination = "/tmp/werkblick/scripts/01-install-docker.sh"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/scripts/02-deploy-openwebui.sh"
+    destination = "/tmp/werkblick/scripts/02-deploy-openwebui.sh"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/scripts/03-seed-tickets.py"
+    destination = "/tmp/werkblick/scripts/03-seed-tickets.py"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/scripts/03a-setup-customers.py"
+    destination = "/tmp/werkblick/scripts/03a-setup-customers.py"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/scripts/03b-deploy-portal.sh"
+    destination = "/tmp/werkblick/scripts/03b-deploy-portal.sh"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/scripts/03c-deploy-rag.sh"
+    destination = "/tmp/werkblick/scripts/03c-deploy-rag.sh"
   }
 
   provisioner "file" {

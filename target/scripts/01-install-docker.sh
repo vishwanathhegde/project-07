@@ -15,7 +15,7 @@
 # ---------------------------------------------------------------------------
 # ARTIFACTS DOWNLOADED (the complete offline bundle - keep this list in sync)
 #   apt (deb.debian.org trixie, added here + download.docker.com):
-#     ca-certificates curl gnupg zstd python3 python3-venv
+#     ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
 #     docker-ce docker-ce-cli containerd.io docker-compose-plugin
 #   Ollama  v0.40.22  ollama-linux-amd64.tar.zst  (1.68 GB download, sha256
 #           pinned below; CUDA/ROCm/Vulkan/MLX libs are deleted -> CPU only)
@@ -71,7 +71,8 @@ Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
 fi
 apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv
+apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
+systemctl enable qemu-guest-agent
 
 echo "==> [2/7] Docker Engine + compose plugin"
 install -m 0755 -d /etc/apt/keyrings
