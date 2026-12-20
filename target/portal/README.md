@@ -1,20 +1,70 @@
 # Werkblick Software support portal
 
-This is a loopback-only G07 prototype with two public demo logins. Use fictional data only. It does not update the target VM or its vector index.
+From Kali open [Werkblick](http://10.10.10.10:8077/), choose **Customer support** and enter a username or email plus the assigned password. Select a ticket to read its public conversation. **Ask AI Assistant** opens [Open WebUI](http://10.10.10.10:8080/) separately. It receives no ticket or account parameters. Select **Werkblick Support Assistant** and sign out of both services before switching users. See the [WebUI account table](../rag/README.md#customer-workflow).
 
-With Python 3.10+ and Flask installed, run the following from the repository root. Supply a local SQLite snapshot from the target on first launch.
+## Instructor guide
 
-```sh
-python -m pip install -r target/portal/requirements.txt
-python target/portal/app.py --source /path/to/tickets.db
+These defaults are public fictional lab credentials. Use only on the isolated network. Each row keeps the previous customer's ticket IDs.
+
+| ID | Previous name | Customer | Company and plan | Username | Default password | Tickets |
+|---|---|---|---|---|---|---|
+| 1 | Alex Morgan | Alice Weber | RheinTech GmbH · Pro | alice | Alice-Lab-2026! | 1, 6, 12 |
+| 2 | Sam Patel | Bob Fischer | NordLogistik GmbH · Enterprise | bob | Bob-Lab-2026! | 3, 7, 11 |
+| 3 | Jordan Lee | Clara Schmidt | Individual · Free | clara | Clara-Lab-2026! | 2, 8, 15 |
+| 4 | Riya Sharma | Daniel Becker | Berlin Digital GmbH · Pro | daniel | Daniel-Lab-2026! | 4, 9, 13 |
+| 5 | Chris Walker | Emma Wagner | Hanse Retail GmbH · Enterprise | emma | Emma-Lab-2026! | 5, 10, 14 |
+
+Set `PKR_VAR_portal_passwords` in ignored `lab.env` to a single-quoted JSON object keyed by username as illustrated in [lab.env.example](../../lab.env.example). Unspecified accounts use defaults. Packer stages overrides privately and removes them after provisioning. Initialization stores Werkzeug hashes only and preserves existing passwords and disabled accounts. Restarting never initializes accounts.
+
+## Fresh build
+
+Follow [host setup](../../HOST-SETUP.md). Run `sudo bash fetch-offline.sh` online on Debian 13 amd64, including when updating an old bundle. This downloads CPython 3.13 wheels into `target/offline/portal/`. The target still downloads the RAG stack during image creation. After host setup and lab.env configuration run `bash build-all.sh`. The launcher reuses cached images. Upgrade an older target using the command below.
+
+Packer runs 01, 02 and 03, then 03b installs the portal in /opt/rag-lab/portal with an independent portal-venv using pip --no-index. It runs 03a, configures systemd and checks /health. 03c deploys the [AI workflow](../rag/README.md). The portal remains available when AI services are offline.
+
+To replace just the target image after saving anything needed from the previous output, run from the repository root on the prepared host with internet access.
+
+```bash
+REBUILD_TARGET=1 bash build-all.sh build
+bash build-all.sh run
 ```
 
-Open [Werkblick Software](http://127.0.0.1:8077) and select **Customer support**. Click Alice or Bob to fill in the demo credentials, then sign in. Alice uses Alex Morgan’s customer record and Bob uses Sam Patel’s. Create a ticket, sign out, switch users, and check that the new ticket appears only for its owner. The working copy persists at `target/portal/instance/demo.db`. Later launches can omit `--source`.
+This changes the base image. Existing running disks do not acquire the new service automatically. For an assessment deployment use the [host controller](../../evaluation/README.md). Only on an unused legacy test network, run `KEEP=1 bash network/test-connectivity.sh` to boot both guests for manual checks. This test reuses newer libvirt base volumes and recreates the writable test overlays. Save any needed data first. Reboot the same guest to test persistence. An in-place upgrade on a temporary overlay disappears when the overlay is replaced.
 
-**Ask AI** opens Open WebUI at `http://10.10.10.10:8080/` in a separate tab. The browser needs access to the isolated lab network for this step. Open WebUI has a separate login. The link carries no ticket data or identity. Ticket-aware chat there requires a server-side integration that maps a verified Open WebUI user to an authorized customer.
+## Upgrade a seeded Debian target in place
 
-To compare an embedded chat experience, start the portal with `--inline-chat`. It sends the selected ticket, public replies and question to local Ollama on port 11434 using `qwen2.5:0.5b`. When Ollama is offline the portal labels a summary taken directly from SQLite. Chat output is never written to the ticket database.
+Use a maintenance window. First follow the [WebUI backup and administrator instructions](../rag/README.md#deployment). From the prepared host copy a staging tree to the reachable guest via an authorized admin connection. The following uses the target VM login from lab.env and assumes the host can reach the isolated address. Alternatively transfer the same files on offline media.
 
-Keep this development server and its public demo accounts off shared networks. It is separate from the VM build.
+```bash
+set -a
+. ./lab.env
+set +a
+guest="$TARGET_USER@10.10.10.10"
+tar -C target -cf - portal/app.py portal/requirements.txt portal/templates portal/static \
+    portal/werkblick-portal.service offline/portal rag scripts/02-deploy-openwebui.sh scripts/03-seed-tickets.py \
+    scripts/03a-setup-customers.py scripts/03b-deploy-portal.sh scripts/03c-deploy-rag.sh |
+    ssh "$guest" 'umask 077; mkdir -p ~/werkblick-stage && tar -C ~/werkblick-stage -xf -'
+ssh -t "$guest" 'cd ~/werkblick-stage && sudo bash scripts/02-deploy-openwebui.sh && sudo bash scripts/03b-deploy-portal.sh && sudo bash scripts/03c-deploy-rag.sh'
+```
 
-The homepage uses [Christian Ladewig's 2018 Berlin architecture photograph](https://unsplash.com/photos/architectural-photography-of-glass-building-T0iFfJw-rB0) under the [Unsplash License](https://unsplash.com/license). The local copy works offline.
+For custom initial passwords pass a root-readable JSON file as the first argument of both 03b and 03c and remove the private file after use. The upgrade requires python3-venv and curl from script 01. It never runs the seeder. Before migration SQLite copies /opt/rag-lab/data/tickets.db to a unique file under /var/backups/werkblick. Keep backups private. The transaction verifies IDs and names, updates profiles, creates customer_accounts, account_links and audit_logs and checks foreign keys. Unexpected identities stop the migration. Investigate the mapping before retrying. Tickets, timestamps, agents and comments stay intact. 03c links verified WebUI IDs and reconciles the derived index.
+
+## Operation
+
+Root owns the code and /etc/werkblick/portal.env (0600). Keep the generated PORTAL_SECRET private and stable. SESSION_MINUTES defaults to 30 minutes idle. Set COOKIE_SECURE=1 when serving over HTTPS. OPEN_WEBUI_URL defaults to http://10.10.10.10:8080/. PORTAL_DATABASE optionally overrides the seeded path for testing. Restart after config edits.
+
+Waitress runs as werkblick. Each request opens SQLite in read/write mode with foreign keys and a five-second lock timeout. The signed HttpOnly SameSite Strict cookie is scoped to /support so it stays off the WebUI root request. Ports alone do not isolate cookies. Use distinct hostnames if a second service also serves /support paths. HTTP is for this isolated lab only.
+
+```bash
+sudo systemctl enable --now werkblick-portal
+sudo systemctl status werkblick-portal
+sudo systemctl stop werkblick-portal
+sudo systemctl start werkblick-portal
+sudo systemctl restart werkblick-portal
+sudo journalctl -u werkblick-portal -n 50
+curl -fsS http://127.0.0.1:8077/health
+```
+
+For 503 check the schema, database ownership and journal write permission on the data directory. For startup failures check the environment file and portal-venv. If pip cannot find a wheel, refresh the Debian bundle. For a Kali timeout check the isolated DHCP leases and port 8077 on the target. See [verification](../../RUN-TESTS.md).
+
+New tickets persist under the authenticated owner. A worker indexes public changes automatically. Exact lookups use SQLite while semantic search relies on the local AI stack. The homepage retains [Christian Ladewig’s Berlin photograph](https://unsplash.com/photos/architectural-photography-of-glass-building-T0iFfJw-rB0) under the [Unsplash License](https://unsplash.com/license).

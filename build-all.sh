@@ -3,12 +3,14 @@
 # bash build-all.sh build  Prepare images and dependencies only (internet allowed).
 # bash build-all.sh run    Cached lab only. Never pull, install or rebuild.
 # bash build-all.sh room   Cached WorkAdventure only, without KVM or a desk VM.
+# bash build-all.sh evaluation  Provision a separate instructor session from clean images.
+# REBUILD_TARGET=1 bash build-all.sh build  Refresh the target and reuse cached Kali.
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-auto}
 case "$mode" in
-    auto|build|run|room) ;;
-    *) echo "Usage: bash build-all.sh [build|run|room]" >&2; exit 2 ;;
+    auto|build|run|room|evaluation) ;;
+    *) echo "Usage: bash build-all.sh [build|run|room|evaluation]" >&2; exit 2 ;;
 esac
 g07=workadventure/maps/g07
 play=http://play.workadventure.localhost
@@ -32,6 +34,11 @@ else
 fi
 export TARGET_IMG KALI_IMG
 
+require_portal_bundle() {
+    compgen -G 'target/offline/portal/*.whl' >/dev/null ||
+        die "Missing portal wheels. Refresh the bundle with sudo bash fetch-offline.sh."
+}
+
 build_vms() {
     local target_iso=target/offline/iso/debian-13.8.0-amd64-netinst.iso
     local kali_iso=virtual-machines/offline/iso/kali-linux-2025.2-installer-amd64.iso
@@ -45,11 +52,24 @@ build_vms() {
     for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
         [[ -n ${!v:-} && ${!v} != change-me ]] || die "Set $v in lab.env."
     done
-    if [[ ! -s "$TARGET_IMG" || ${REBUILD:-0} == 1 ]]; then
+    if [[ ! -s "$TARGET_IMG" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 ]]; then
+        require_portal_bundle
         [[ -f "$target_iso" ]] || die "Missing $target_iso. Run fetch-offline.sh."
         echo "==> Building target (internet required)"
+        # Stage separately so a failed build cannot erase the cached image.
+        local target_dir stage
+        target_dir=$(dirname "$TARGET_IMG")
+        mkdir -p "$target_dir"
+        stage=$(mktemp -d "$target_dir/.packer-XXXXXXXX")
+        export PKR_VAR_portal_passwords
         PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
-            PKR_VAR_output_directory="$(dirname "$TARGET_IMG")" packer build -force target/rag.pkr.hcl
+            PKR_VAR_output_directory="$stage/output" packer build target/rag.pkr.hcl
+        [[ -s "$stage/output/target.qcow2" ]] || die "Packer produced no target image."
+        if [[ -e "$TARGET_IMG" ]]; then
+            cp --reflink=auto --sparse=always "$TARGET_IMG" "$stage/previous.qcow2"
+            echo "Previous target saved at $stage/previous.qcow2"
+        fi
+        mv "$stage/output/target.qcow2" "$TARGET_IMG"
     fi
     if [[ ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 ]]; then
         [[ -f "$kali_iso" ]] || die "Missing $kali_iso. Run fetch-offline.sh."
@@ -66,9 +86,17 @@ if [[ "$mode" != room ]]; then
     for cmd in virsh qemu-system-x86_64 qemu-img python3; do need "$cmd"; done
     [[ -w /dev/kvm ]] || die "KVM unavailable. Check /dev/kvm and your kvm group."
     virsh -c qemu:///system uri >/dev/null || die "Cannot connect to libvirt."
-    if [[ "$mode" == run ]]; then
+    if [[ "$mode" == evaluation ]]; then
+        [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Build clean images first with bash build-all.sh build."
+        require_portal_bundle
+        bash network/setup-network.sh
+        bash target/scripts/04-prepare-evaluation.sh preflight
+        bash target/scripts/04-prepare-evaluation.sh provision
+        echo "Evaluation pair running. Stop it with python3 -m evaluation stop before starting WorkAdventure."
+        exit 0
+    elif [[ "$mode" == run ]]; then
         [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Missing VM images. Run bash build-all.sh build online."
-    elif [[ ! -s "$TARGET_IMG" || ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 ]]; then
+    elif [[ ! -s "$TARGET_IMG" || ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 ]]; then
         build_vms
     fi
     if [[ ${TEARDOWN:-0} == 1 && "$mode" != build ]]; then

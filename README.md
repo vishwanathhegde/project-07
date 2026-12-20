@@ -9,7 +9,7 @@ No attacks yet.
 | VM       | Built from (local ISO)                   | Resources     | Lab IP (DHCP) |
 |----------|------------------------------------------|---------------|---------------|
 | target   | Debian 13.8 netinst + offline RAG stack  | 1 vCPU / 4 GB | 10.10.10.10   |
-| attacker | official Kali 2026.3 full installer ISO  | 2 vCPU / 4 GB | 10.10.10.20   |
+| attacker | Kali 2025.2 via virtual-machines/       | 1 vCPU / 4 GB | 10.10.10.20   |
 
 Stack: QEMU + KVM, Packer, libvirt, bash/python. Host: Debian 13 (amd64).
 
@@ -33,23 +33,37 @@ Only setup and builds use the internet.
 Everything else runs with **no internet**. The finished VMs never need it:
 Open WebUI, ChromaDB, Ollama and the seeded tickets work on the isolated network.
 
+### Werkblick and Open WebUI
+
+From a WorkAdventure desk, open [Werkblick](http://10.10.10.10:8077/) in Kali.
+Choose **Customer support** and use a [lab account](target/portal/README.md#instructor-guide).
+Submit a ticket and select **Ask AI Assistant**. In the new [Open WebUI](http://10.10.10.10:8080/)
+tab, sign in with the [matching email](target/rag/README.md#customer-workflow) and select
+**Werkblick Support Assistant**. The tab receives no credentials or ticket information.
+Open WebUI keeps its own session and chat history. Sign out of both tabs before changing customers.
+
+The assistant resolves the authenticated Open WebUI user ID to an active customer.
+It filters semantic matches by customer and verifies ownership and public content in SQLite.
+Exact ticket numbers work immediately. Search by topic becomes available after indexing.
+
 ### RAG stack in the target
 
 | Script (in `target/scripts/`) | Phase | Does |
 |---|---|---|
 | `01-install-docker.sh` | build, online | Docker, Ollama (CPU only), images, models, wheels, `MANIFEST.txt` |
 | `02-deploy-openwebui.sh` | offline | Open WebUI on `:8080` + ChromaDB, no pulls, telemetry/updates off |
-| `03-seed-tickets.py` | offline | SQLite ticket DB, sample tickets, indexed into ChromaDB |
+| `03-seed-tickets.py` | offline | 15 sample tickets in SQLite |
+| `03a` and `03b` | offline | Five customer accounts and the Werkblick portal on port 8077 |
+| `03c-deploy-rag.sh` | offline | Indexer, retrieval service and Open WebUI account links |
 
-Expected RAM use is about 1.8–2.4 GB of the 4 GB. Open WebUI's first
-account becomes the admin.
+The target provisions a separate instructor administrator and disables public signup.
 
 ### Run
 
 ```bash
 sudo bash fetch-offline.sh   # ONCE, on an online Debian 13 machine
 sudo bash setup-host.sh      # offline: QEMU/KVM, libvirt, Packer from the bundle; then log out/in
-cp lab.env.example lab.env   # set the VM users/passwords (git-ignored, never committed)
+test -e lab.env || cp lab.env.example lab.env   # set the VM users/passwords (git-ignored, never committed)
 bash build-all.sh            # build missing components, then start the foreground session
 ```
 
@@ -73,6 +87,20 @@ and WorkAdventure cache remain for the next run.
 | `G07_CHAT=true bash build-all.sh run` | Enable local proximity chat |
 | `TEARDOWN=1 bash build-all.sh run` | Test VM connectivity and exit |
 
+For an older target, refresh the bundle with `sudo bash fetch-offline.sh` and run
+`REBUILD_TARGET=1 bash build-all.sh build` once. The launcher retains the previous
+target image and reuses an existing Kali image. Keep the same `LAB_OUT` if configured.
+Then use `bash build-all.sh run`. The old prototype database stays local.
+
+A new target image starts with 15 predefined tickets. Re-running the seeder
+on a nonempty ticket database preserves its current rows. Stopping a normal
+desktop session discards its temporary disks, including new tickets and chat
+history. The next launch uses the original data in the cached images.
+
+The [eight assessment scenarios](evaluation/README.md) run separately.
+Stop WorkAdventure before using [evaluation mode](evaluation/docs/REPRODUCIBILITY.md).
+Both modes use the same isolated network.
+
 Step-by-step instructions and troubleshooting: [RUN-TESTS.md](RUN-TESTS.md).
 What `setup-host.sh` does: [HOST-SETUP.md](HOST-SETUP.md).
 
@@ -94,18 +122,13 @@ target/http/preseed.cfg         hands-free Debian install from the ISO (no mirro
 target/scripts/01-03            RAG stack: install/download, deploy, seed tickets
 target/offline/iso/             Debian 13 netinst ISO               (downloaded, git-ignored)
 target/output/                  built target.qcow2                  (git-ignored)
-attacker/kali.pkr.hcl           Packer: Kali from the official ISO
-attacker/http/preseed.cfg       hands-free Kali install from the ISO (no mirror)
-attacker/scripts/01-install-tools.sh   installs the Kali tools from the ISO (offline)
-attacker/offline/iso/           Kali full installer ISO             (downloaded, git-ignored)
-attacker/output/                built kali.qcow2                    (git-ignored)
+virtual-machines/kali.pkr.hcl   Kali Packer template
+virtual-machines/build-kali/    cached kali_base.qcow2
+target/portal/                  Werkblick customer website
+target/rag/                     indexer and Open WebUI retrieval
+evaluation/                     instructor CLI, scoring, student notebook and reset
 RUN-TESTS.md, HOST-SETUP.md     how to run, test and replicate
 ```
-
-Attacker and target are separate Packer builds and can each be rebuilt on
-their own: `packer build -force target/rag.pkr.hcl` or
-`packer build -force attacker/kali.pkr.hcl` (with
-`PACKER_PLUGIN_PATH=$PWD/offline/packer-plugins`, as `build-all.sh` sets it).
 
 ### Two networks: NAT at build time, isolated at run time
 
@@ -124,9 +147,9 @@ depending on when it runs:
   the OS from the local ISO (no mirror). The NAT also gives the target VM
   outbound internet through the host, which the RAG provisioning
   (`target/scripts/01-install-docker.sh`) uses to download its artifacts. The
-  Kali build doesn't use it.
+  Kali installer uses the build network to fetch packages.
 - **Run time:** libvirt boots the finished `target/output/target.qcow2` and
-  `attacker/output/kali.qcow2` with their NICs on `suaseclab-isolated`. That
+  `virtual-machines/build-kali/kali_base.qcow2` with their NICs on `suaseclab-isolated`. That
   network has no `<forward>` element, so nothing is routed or NATed. The VMs
   reach each other and the host bridge `10.10.10.1`, and nothing else.
   libvirt's dnsmasq provides DHCP.
@@ -141,7 +164,7 @@ The VM users and passwords live only in `lab.env` (git-ignored, never
 committed). Create it once from the template and set your own values:
 
 ```bash
-cp lab.env.example lab.env      # then edit KALI_USER/KALI_PASSWORD, TARGET_USER/TARGET_PASSWORD
+test -e lab.env || cp lab.env.example lab.env      # then edit KALI_USER/KALI_PASSWORD, TARGET_USER/TARGET_PASSWORD
 ```
 
 `build-all.sh` reads it and passes the values to Packer as hidden (sensitive)

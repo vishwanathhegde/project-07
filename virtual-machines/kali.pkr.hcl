@@ -44,7 +44,7 @@ source "qemu" "kali" {
   shutdown_command = "echo '${var.ssh_password}'  | sudo -S /sbin/shutdown -hP now"
   disk_size        = "40G"
   format           = "qcow2"
-  cpus             = "4"
+  cpus             = "1"
   memory           = "4096"
   accelerator      = "kvm"
   qemuargs         = [["-cpu", "host"]]   # host CPU passthrough (x86-64-v2+)

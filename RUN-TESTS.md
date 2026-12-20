@@ -33,7 +33,7 @@ packer version
 
 ```bash
 git clone <repo-url> project-07 && cd project-07
-git checkout dev-vid
+git checkout dev-christmas
 ```
 
 If you copy the files by hand instead of using git, convert them to Unix (LF)
@@ -44,7 +44,7 @@ Optional sanity check before the long build:
 
 ```bash
 packer init target/rag.pkr.hcl   && packer validate target/rag.pkr.hcl
-packer init attacker/kali.pkr.hcl && packer validate attacker/kali.pkr.hcl
+packer init virtual-machines/kali.pkr.hcl && packer validate virtual-machines/kali.pkr.hcl
 ```
 
 ## 2. Build and run the lab
@@ -128,8 +128,8 @@ virsh -c qemu:///system destroy suas-test-target
 | You want to… | Run |
 |---|---|
 | repeat the test only | `bash network/test-connectivity.sh` |
-| rebuild only the target | `packer build -force target/rag.pkr.hcl`, then the test |
-| rebuild only Kali | `packer build -force attacker/kali.pkr.hcl`, then the test |
+| rebuild only the target | `REBUILD_TARGET=1 bash build-all.sh build`, then the test |
+| rebuild only Kali | `packer build -force virtual-machines/kali.pkr.hcl`, then the test |
 | rebuild both VMs and WorkAdventure | `REBUILD=1 bash build-all.sh build` |
 | apply an edited `net-isolated.xml` | `bash network/setup-network.sh --recreate` |
 
@@ -167,3 +167,23 @@ These are already fixed in the scripts and listed only for context:
 3. Kali's DHCP client probes its new address for about 4 s before using it. Fix: the test waits until Kali has the IP on `eth0` before pinging.
 4. Re-running `setup-network.sh` failed because libvirt won't redefine a network without its UUID. Fix: define only if missing; `--recreate` for changes.
 5. A FAIL used to exit with code 0. Fix: the cleanup trap keeps the test's exit code.
+
+## Werkblick and Open WebUI
+
+Refresh the offline bundle before the first Werkblick build. If Kali and an
+older target are already cached, use `REBUILD_TARGET=1 bash build-all.sh build`.
+Keep the original `LAB_OUT` if set. Start `bash build-all.sh run` and leave it running.
+
+1. Enter a G07 desk and press Space. Inside Kali, visit http://10.10.10.10:8077/
+   and open Customer support. Use Alice's [lab login](target/portal/README.md).
+2. Submit a billing ticket with a unique reference. Confirm that the ticket is open
+   and visible in My tickets. Note the assigned number.
+3. Choose Ask AI Assistant. In the new tab at http://10.10.10.10:8080/ sign in as
+   alice@rheintech.example and select Werkblick Support Assistant. Ask about the
+   ticket number, then search by topic after indexing. Verify the reference and status.
+4. Sign out of both tabs. Repeat as Bob using bob@nordlogistik.example. Verify he
+   can see his own tickets and Alice's number returns an unavailable message.
+5. Stop the foreground launcher with Ctrl+C. Session tickets and chats are disposable.
+
+Run the [automated tests](evaluation/docs/ACCEPTANCE-TESTS.md) separately.
+The full [instructor workflow](evaluation/README.md) requires the desktop pair to be stopped.

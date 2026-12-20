@@ -15,7 +15,7 @@
 # ---------------------------------------------------------------------------
 # ARTIFACTS DOWNLOADED (the complete offline bundle - keep this list in sync)
 #   apt (deb.debian.org trixie, added here + download.docker.com):
-#     ca-certificates curl gnupg zstd python3 python3-venv
+#     ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
 #     docker-ce docker-ce-cli containerd.io docker-compose-plugin
 #   Ollama  v0.40.22  ollama-linux-amd64.tar.zst  (1.68 GB download, sha256
 #           pinned below; CUDA/ROCm/Vulkan/MLX libs are deleted -> CPU only)
@@ -26,7 +26,7 @@
 #   Models  qwen2.5:0.5b    Q4_K_M chat model, ~398 MB on disk
 #           all-minilm:22m  embedding model (384 dims), ~46 MB on disk
 #   Wheels  chromadb-client==1.5.2 + its dependencies -> offline/wheels/
-#           (used by 03-seed-tickets.py; installed with --no-index)
+#           (used by the indexer and retrieval services; installed with --no-index)
 # Every artifact's digest/checksum is written to offline/MANIFEST.txt.
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -71,7 +71,8 @@ Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
 fi
 apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv
+apt-get install -y --no-install-recommends ca-certificates curl gnupg zstd python3 python3-venv qemu-guest-agent
+systemctl enable qemu-guest-agent
 
 echo "==> [2/7] Docker Engine + compose plugin"
 install -m 0755 -d /etc/apt/keyrings

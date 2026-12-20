@@ -1,2 +1,5 @@
 instance/
 __pycache__/
+.venv/
+*.db*
+portal.env

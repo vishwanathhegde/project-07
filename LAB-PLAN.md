@@ -121,17 +121,24 @@ and **ping the RAG target** from inside. One script, offline at run time.
 - ⏳ Wire the G07 desk → the running Kali VM (embedded viewer).
 **Done when:** one `build-all.sh` run → open WA → avatar → desk → Kali → ping target, with no manual steps.
 
-### Phase 2 — RAG target stack (already built)
-Open WebUI 0.8.12 + Ollama (`qwen2.5:0.5b`, `all-minilm:22m`) + ChromaDB +
-SQLite, baked in, serving offline (`target/scripts/01–03`).
+### Phase 2 - Customer support in Kali
 
-### Phase 3 — Documents + the 8 attacks + flags
-Generator builds the RAG document store and wires 8 attacks, each appending a
-per-build flag to `flags.txt` (one plain value/line; no `< > & ' "`; never
-starts with `bonus`). Shared scoring code is untouched.
-*(`target/scripts/04`, `05` are still empty — main remaining work; paper needs 2–3 attacks landing real flags first.)*
+On the isolated target, Werkblick serves the homepage and ticket dashboard on
+port 8077. A ticket and its indexing job commit together. The worker embeds
+public ticket content in ChromaDB. Open WebUI on port 8080 owns conversations.
+Its support Pipe resolves the signed-in user and checks the customer's current
+SQLite records before showing a result. See the [workflow](target/rag/README.md).
 
-### Phase 4 — Full build + 6 a.m. reset, submission-ready
-One `build-all.sh` run builds the whole thing offline; a reset restores
-images/model/docs/flags from the local baseline only (never pulls); offline
-dry-run re-tests all flags; write the reference solution.
+### Phase 3 - Instructor evaluation
+
+[Eight controlled scenarios](evaluation/docs/SCENARIOS.md) use synthetic
+fixtures and instructor observations. The ledger, scoring, receipts and
+student notebooks stay on the instructor host. The fixture results do not
+establish how a live model will respond.
+
+### Phase 4 - Reset and reproducibility
+
+Use [evaluation mode](evaluation/docs/REPRODUCIBILITY.md) with a clean pair
+after stopping WorkAdventure. The instructor can verify the baseline and
+replace managed overlays while retaining the assessment records. The normal
+WorkAdventure launcher continues to manage its own disposable desktops.

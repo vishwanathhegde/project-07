@@ -9,7 +9,7 @@
 #
 #   sudo bash 02-deploy-openwebui.sh        (safe to re-run)
 #
-# Open WebUI: http://<vm-ip>:8080   (first account created becomes admin)
+# Open WebUI: http://<vm-ip>:8080   (instructor admin initialized on first boot)
 set -euo pipefail
 
 LAB_DIR="${LAB_DIR:-/opt/rag-lab}"
@@ -49,7 +49,15 @@ for m in "${MODELS[@]}"; do
 done
 
 echo "==> [3/5] compose file"
-mkdir -p "$COMPOSE_DIR"
+mkdir -p "$COMPOSE_DIR" "$LAB_DIR/bridge"
+install -d -m 0700 /etc/werkblick
+admin=/etc/werkblick/admin.env
+if [[ ! -e "$admin" ]]; then
+    (umask 077
+     echo WEBUI_ADMIN_EMAIL=admin@werkblick.example > "$admin"
+     python3 -c 'import secrets; print("WEBUI_ADMIN_PASSWORD=" + secrets.token_hex(32))' >> "$admin")
+fi
+chmod 0600 "$admin"
 cat > "$COMPOSE_DIR/docker-compose.yml" <<'EOF'
 # Offline RAG lab. Expected RAM on the 4 GB / 1 vCPU VM:
 #   OS + dockerd/containerd           ~350 MB
@@ -69,7 +77,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"     # host-only; Open WebUI and 03 use it
+      - "127.0.0.1:8000:8000"     # host-only; WebUI and the worker use it
     environment:
       ANONYMIZED_TELEMETRY: "False"
     volumes:
@@ -84,8 +92,11 @@ services:
     depends_on: [chroma]
     # Host network: reaches Ollama and Chroma on 127.0.0.1, serves :8080.
     network_mode: host
+    env_file: [/etc/werkblick/admin.env]
     environment:
       PORT: "8080"
+      WEBUI_AUTH: "true"
+      ENABLE_SIGNUP: "false"
       UVICORN_WORKERS: "1"
       # --- offline: no update checks, no telemetry, no HF downloads
       OFFLINE_MODE: "true"
@@ -106,7 +117,7 @@ services:
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_COMMUNITY_SHARING: "false"
       ENABLE_EVALUATION_ARENA_MODELS: "false"
-      DEFAULT_MODELS: "qwen2.5:0.5b"
+      DEFAULT_MODELS: "werkblick_support"
       TASK_MODEL: "qwen2.5:0.5b"
       # --- 1 vCPU: skip the extra background LLM calls per chat
       ENABLE_TITLE_GENERATION: "false"
@@ -122,6 +133,7 @@ services:
       RAG_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
       RAG_RERANKING_MODEL: ""
     volumes:
+      - /opt/rag-lab/bridge:/run/werkblick:ro
       - open-webui-data:/app/backend/data   # SQLite webui.db + uploads
     mem_limit: 1536m
     cpus: 1.0

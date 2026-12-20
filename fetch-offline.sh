@@ -35,7 +35,7 @@ PACKER_VERSION="1.16.3"
 # systemd, systemd-sysv and dbus are for very minimal systems that lack them.
 # openssh-client: ssh/scp into the VMs; virt-viewer: open a VM's screen.
 HOST_PKGS="qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients
-           dnsmasq-base python3 python3-websockify kmod procps iproute2 rsync sudo
+           dnsmasq-base python3 python3-venv git python3-websockify kmod procps iproute2 rsync sudo
            openssh-client virt-viewer m4 nodejs
            systemd systemd-sysv dbus"
 
@@ -54,7 +54,12 @@ ISOS=(
 echo "==> [0/5] tools needed for fetching (this machine is online)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends curl ca-certificates apt-utils python3
+apt-get install -y --no-install-recommends curl ca-certificates apt-utils python3 python3-pip
+
+# Bundle the portal for the Debian 13 guest and the instructor's offline venv.
+python3 -m pip download --only-binary=:all: --platform manylinux2014_x86_64 \
+    --implementation cp --python-version 313 --abi cp313 \
+    -d "$ROOT/target/offline/portal" -r "$ROOT/target/portal/requirements.txt"
 
 echo "==> [1/5] ISOs"
 for entry in "${ISOS[@]}"; do
