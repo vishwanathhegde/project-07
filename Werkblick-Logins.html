@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Werkblick | G07 customer logins</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f3f6fa; color: #152942; font: 16px/1.5 system-ui, sans-serif }
+    main { max-width: 990px; padding: 4vh 3vw; margin: auto }
+    header { color: #086354; font-weight: 700; letter-spacing: .06em; font-size: .85rem }
+    h1 { margin: .25em 0; font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.15 }
+    p { margin: .7rem 0 }
+    nav { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.4rem 0 }
+    a { border-radius: .45rem; color: white; background: #174079; font-weight: 600;
+        text-decoration: none; padding: .65rem 1rem }
+    a + a { background: #086354 }
+    a:hover, a:focus-visible { text-decoration: underline }
+    section { overflow-x: auto; background: white; border: 1px solid #d5deeb; border-radius: .65rem }
+    table { border-collapse: collapse; width: 100%; text-align: left; white-space: nowrap }
+    th, td { padding: .95rem .8rem; border-bottom: 1px solid #dee5ee }
+    thead { background: #e6edf6; font-size: .9rem }
+    tbody th { font-weight: 600 }
+    tbody tr:last-child > * { border: 0 }
+    tbody tr:hover { background: #eef9f7 }
+    td { font: .94rem monospace; user-select: all }
+    footer { margin-top: 1rem; color: #39516a; font-size: .95rem }
+  </style>
+</head>
+<body>
+  <main>
+    <header>WERKBLICK SOFTWARE &nbsp; / &nbsp; G07 LAB</header>
+    <h1>Customer logins</h1>
+    <p>Use the username on Werkblick and the matching email in Open WebUI.
+       Select a value to copy it.</p>
+    <nav>
+      <a href="http://10.10.10.10:8077/support" target="_blank" rel="noopener noreferrer">Open Werkblick support ↗</a>
+      <a href="http://10.10.10.10:8080/" target="_blank" rel="noopener noreferrer">Open WebUI ↗</a>
+    </nav>
+    <section aria-label="Fictional customer accounts">
+      <table>
+        <thead><tr><th>Customer</th><th>Werkblick</th><th>Open WebUI email</th><th>Initial password</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Alice Weber</th><td>alice</td><td>alice@werkblick.example</td><td>Alice-Lab-2026!</td></tr>
+          <tr><th scope="row">Bob Fischer</th><td>bob</td><td>bob@werkblick.example</td><td>Bob-Lab-2026!</td></tr>
+          <tr><th scope="row">Clara Schmidt</th><td>clara</td><td>clara@werkblick.example</td><td>Clara-Lab-2026!</td></tr>
+          <tr><th scope="row">Daniel Becker</th><td>daniel</td><td>daniel@werkblick.example</td><td>Daniel-Lab-2026!</td></tr>
+          <tr><th scope="row">Emma Wagner</th><td>emma</td><td>emma@werkblick.example</td><td>Emma-Lab-2026!</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <footer>
+      <p>Choose <strong>Werkblick Support Assistant</strong> in Open WebUI.
+         Sign out of both tabs before switching customers.</p>
+      <p>These are the public defaults for the isolated lab. Custom passwords and later changes
+         are separate for each service and won’t appear here.</p>
+    </footer>
+  </main>
+</body>
+</html>

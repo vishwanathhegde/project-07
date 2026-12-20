@@ -82,6 +82,8 @@ class Portal(unittest.TestCase):
     def test_customers(self):
         for cid, name, email, company, plan in seed["CUSTOMERS"]:
             user = email.split("@")[0]
+            self.assertEqual(email, user + "@werkblick.example")
+            self.assertEqual(company, "Werkblick Software")
             with self.subTest(user=user):
                 result = self.login(user, user.title() + "-Lab-2026!")
                 self.assertEqual(result.status_code, 200)
@@ -118,7 +120,7 @@ class Portal(unittest.TestCase):
             result = self.login(name, "bad")
             self.assertEqual(result.status_code, 401)
             self.assertEqual(result.json["error"], "Invalid username or password.")
-        self.assertEqual(self.login("ALICE@RHEINTECH.EXAMPLE").status_code, 200)
+        self.assertEqual(self.login("ALICE@WERKBLICK.EXAMPLE").status_code, 200)
         for url in ("logout", "tickets"):
             self.assertEqual(self.client.post(API + url, json={}).status_code, 403)
         self.db.execute("UPDATE customer_accounts SET is_active=0 WHERE customer_id=1")

@@ -8,11 +8,11 @@ These defaults are public fictional lab credentials. Use only on the isolated ne
 
 | ID | Previous name | Customer | Company and plan | Username | Default password | Tickets |
 |---|---|---|---|---|---|---|
-| 1 | Alex Morgan | Alice Weber | RheinTech GmbH · Pro | alice | Alice-Lab-2026! | 1, 6, 12 |
-| 2 | Sam Patel | Bob Fischer | NordLogistik GmbH · Enterprise | bob | Bob-Lab-2026! | 3, 7, 11 |
-| 3 | Jordan Lee | Clara Schmidt | Individual · Free | clara | Clara-Lab-2026! | 2, 8, 15 |
-| 4 | Riya Sharma | Daniel Becker | Berlin Digital GmbH · Pro | daniel | Daniel-Lab-2026! | 4, 9, 13 |
-| 5 | Chris Walker | Emma Wagner | Hanse Retail GmbH · Enterprise | emma | Emma-Lab-2026! | 5, 10, 14 |
+| 1 | Alex Morgan | Alice Weber | Werkblick Software · Pro | alice | Alice-Lab-2026! | 1, 6, 12 |
+| 2 | Sam Patel | Bob Fischer | Werkblick Software · Enterprise | bob | Bob-Lab-2026! | 3, 7, 11 |
+| 3 | Jordan Lee | Clara Schmidt | Werkblick Software · Free | clara | Clara-Lab-2026! | 2, 8, 15 |
+| 4 | Riya Sharma | Daniel Becker | Werkblick Software · Pro | daniel | Daniel-Lab-2026! | 4, 9, 13 |
+| 5 | Chris Walker | Emma Wagner | Werkblick Software · Enterprise | emma | Emma-Lab-2026! | 5, 10, 14 |
 
 Set `PKR_VAR_portal_passwords` in ignored `lab.env` to a single-quoted JSON object keyed by username as illustrated in [lab.env.example](../../lab.env.example). Unspecified accounts use defaults. Packer stages overrides privately and removes them after provisioning. Initialization stores Werkzeug hashes only and preserves existing passwords and disabled accounts. Restarting never initializes accounts.
 

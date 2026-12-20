@@ -8,11 +8,11 @@ Choose **Ask AI Assistant**, verify the account in [Open WebUI](http://10.10.10.
 
 | Portal | WebUI email |
 |---|---|
-| alice | alice@rheintech.example |
-| bob | bob@nordlogistik.example |
-| clara | clara@individual.example |
-| daniel | daniel@berlindigital.example |
-| emma | emma@hanseretail.example |
+| alice | alice@werkblick.example |
+| bob | bob@werkblick.example |
+| clara | clara@werkblick.example |
+| daniel | daniel@werkblick.example |
+| emma | emma@werkblick.example |
 
 New users initially use the [configured lab passwords](../portal/README.md#instructor-guide). Existing passwords are independent. Resetting one service's password does not update the other. The portal sends no credentials or ticket data through the link.
 

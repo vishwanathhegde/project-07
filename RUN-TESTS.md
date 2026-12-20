@@ -179,9 +179,9 @@ Keep the original `LAB_OUT` if set. Start `bash build-all.sh run` and leave it r
 2. Submit a billing ticket with a unique reference. Confirm that the ticket is open
    and visible in My tickets. Note the assigned number.
 3. Choose Ask AI Assistant. In the new tab at http://10.10.10.10:8080/ sign in as
-   alice@rheintech.example and select Werkblick Support Assistant. Ask about the
+   alice@werkblick.example and select Werkblick Support Assistant. Ask about the
    ticket number, then search by topic after indexing. Verify the reference and status.
-4. Sign out of both tabs. Repeat as Bob using bob@nordlogistik.example. Verify he
+4. Sign out of both tabs. Repeat as Bob using bob@werkblick.example. Verify he
    can see his own tickets and Alice's number returns an unavailable message.
 5. Stop the foreground launcher with Ctrl+C. Session tickets and chats are disposable.
 
