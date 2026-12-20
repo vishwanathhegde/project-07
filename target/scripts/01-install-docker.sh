@@ -26,7 +26,7 @@
 #   Models  qwen2.5:0.5b    Q4_K_M chat model, ~398 MB on disk
 #           all-minilm:22m  embedding model (384 dims), ~46 MB on disk
 #   Wheels  chromadb-client==1.5.2 + its dependencies -> offline/wheels/
-#           (used by 03-seed-tickets.py; installed with --no-index)
+#           (used by the indexer and retrieval services; installed with --no-index)
 # Every artifact's digest/checksum is written to offline/MANIFEST.txt.
 # ---------------------------------------------------------------------------
 set -euo pipefail

@@ -33,7 +33,7 @@ packer version
 
 ```bash
 git clone <repo-url> project-07 && cd project-07
-git checkout dev-vid
+
 ```
 
 If you copy the files by hand instead of using git, convert them to Unix (LF)
@@ -43,8 +43,12 @@ line endings first:
 Optional sanity check before the long build:
 
 ```bash
-packer init target/rag.pkr.hcl   && packer validate target/rag.pkr.hcl
-packer init attacker/kali.pkr.hcl && packer validate attacker/kali.pkr.hcl
+set -a
+. ./lab.env
+set +a
+export PACKER_PLUGIN_PATH="$PWD/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
+PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" packer validate target/rag.pkr.hcl
+PKR_VAR_username="$KALI_USER" PKR_VAR_password="$KALI_PASSWORD" packer validate attacker/kali.pkr.hcl
 ```
 
 ## 2. Build everything and run the test
@@ -58,15 +62,15 @@ In order:
 1. `network/setup-network.sh` defines, starts and autostarts
    `suaseclab-isolated` (10.10.10.0/24).
 2. Packer installs the Debian 13 target, then runs
-   `target/scripts/01-install-docker.sh`, `02-deploy-openwebui.sh` and
-   `03-seed-tickets.py` inside it, which produces
+   `target/scripts/01-install-docker.sh`, `02-deploy-openwebui.sh` then
+   `03-seed-tickets.py`, `03b-deploy-portal.sh` (including migration 03a) and `03c-deploy-rag.sh` inside it, which produces
    `target/output/target.qcow2`. Script 01 downloads about 3.5 GB, so this
    step **needs internet** and takes roughly 30–60 min on 1 vCPU.
-3. Packer installs Kali from the official netinst ISO, which produces
-   `output/kali/kali.qcow2`. Takes about 20–40 min.
+3. Packer installs Kali from the local installer ISO, which produces
+   `attacker/output/kali.qcow2`. Takes about 20–40 min.
 4. `network/test-connectivity.sh` runs. See step 3.
 
-ISOs are cached in `~/.cache/packer/`, so later builds don't download them again.
+Run `sudo bash fetch-offline.sh` online to prepare the ISOs and portal wheels before building. Both VM outputs are replaced by build-all.sh.
 The builds run headless. To watch an installer, connect a VNC viewer to the
 `vnc://127.0.0.1:59xx` address that Packer prints.
 
@@ -139,7 +143,7 @@ virsh -c qemu:///system destroy suas-test-target
 | You want to… | Run |
 |---|---|
 | repeat the test only | `bash network/test-connectivity.sh` |
-| rebuild only the target | `packer build -force target/rag.pkr.hcl`, then the test |
+| rebuild only the target | [Target-only rebuild](target/portal/README.md#fresh-build), then the test |
 | rebuild only Kali | `packer build -force attacker/kali.pkr.hcl`, then the test |
 | rebuild everything and test | `bash build-all.sh` |
 | apply an edited `net-isolated.xml` | `bash network/setup-network.sh --recreate` |
@@ -178,3 +182,49 @@ These are already fixed in the scripts and listed only for context:
 3. Kali's DHCP client probes its new address for about 4 s before using it. Fix: the test waits until Kali has the IP on `eth0` before pinging.
 4. Re-running `setup-network.sh` failed because libvirt won't redefine a network without its UUID. Fix: define only if missing; `--recreate` for changes.
 5. A FAIL used to exit with code 0. Fix: the cleanup trap keeps the test's exit code.
+
+## Werkblick regression and deployment checks
+
+On Debian 13 amd64 with python3-venv and the refreshed bundle, run from the repository root.
+
+```bash
+python3 -m venv target/portal/.venv
+target/portal/.venv/bin/pip install --no-index --find-links target/offline/portal -r target/portal/requirements.txt
+target/portal/.venv/bin/python -m unittest discover -s target/portal -v
+```
+
+These tests seed temporary databases, compare all ticket and comment records across migrations, and exercise each account against every ticket. They cover inactive accounts, CSRF, logout, expiration, submission ownership, assets and missing databases.
+
+On a running target, check the service and AI endpoints separately.
+
+```bash
+sudo systemctl is-enabled werkblick-portal
+sudo systemctl restart werkblick-portal
+sudo systemctl status werkblick-portal
+curl -fsS http://127.0.0.1:8077/health
+curl -fsS http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:11434/api/tags
+curl -fsS http://127.0.0.1:8000/api/v2/heartbeat
+```
+
+From **Kali** run `curl -fsS http://10.10.10.10:8077/health`. Expect HTTP 200 with status ok and database connected. Ping alone cannot verify HTTP. Open the homepage, test a wrong password, then use the [five accounts](target/portal/README.md#instructor-guide). Compare the profile and ticket IDs to the table. Check Alice's public refund reply on #1 and Bob's lack of a public reply on #3. Verify that Ask AI opens a separate login or WebUI tab. Sign out between accounts and check that Back does not reveal the dashboard. Repeat the service and Kali checks after a planned target reboot with no internet.
+
+## Phases 7–9
+
+On Debian 13, after the portal test environment above is ready, run:
+
+```bash
+target/portal/.venv/bin/python -m unittest discover -s target/rag -v
+```
+
+This suite uses temporary SQLite and test doubles. It covers job recovery, obsolete chunks, visibility changes, stale revisions, identity collisions, ownership and fallback during outages. Run both test directories. Neither needs live AI services.
+
+**Disposable integration environment only.** The following command submits five real test tickets. Run from the repository root on an isolated test guest with all services active, a clean seed, default fictional passwords and the RAG Python environment. It uses the configured local database and the actual WebUI completion API.
+
+```bash
+sudo -u werkblick /opt/rag-lab/venv/bin/python target/rag/live_check.py --disposable
+```
+
+Record the IDs, submission-to-index times and response times. Check the [instructor guide](target/rag/README.md#operations-on-the-target) for health and mappings. In Kali open each service, verify the selected WebUI customer email and ask about the new report and warehouse tickets. Check that the corresponding reference is returned. Sign out of both services before switching. Test the portal while generation is running.
+
+For recovery tests use a disposable target. Stop Ollama and Chroma, submit a ticket, confirm its SQLite ID and failed or pending status, and ask about its number. Restart the services and verify automatic indexing. Restart the worker and WebUI and repeat the same lookup. Disconnect external networking while keeping the isolated interface, reboot the same guest and verify all services and the complete workflow from Kali. Record CPU, memory and disk usage on the target separately from development timings.

@@ -72,16 +72,30 @@ Internet is used in **two** places:
 Everything else runs with **no internet**. The finished VMs never need it:
 Open WebUI, ChromaDB, Ollama and the seeded tickets work on the isolated network.
 
+### Werkblick customer support
+
+From Kali open [Werkblick Software](http://10.10.10.10:8077/) and select **Customer support**.
+The Flask and Waitress service commits tickets and indexing jobs to SQLite.
+The [Werkblick Support Assistant](target/rag/README.md) searches customer-scoped
+ChromaDB records, verifies them against SQLite and returns current public ticket information in Open WebUI.
+The [instructor guide](target/portal/README.md) lists the five accounts, password overrides,
+service commands and in-place upgrade steps. The [lab plan](LAB-PLAN.md) tracks later integration.
+
+Refresh older bundles with `sudo bash fetch-offline.sh` for the portal wheels.
+`bash build-all.sh` forces both image builds on this branch. Save existing data before rebuilding.
+
 ### RAG stack in the target
 
 | Script (in `target/scripts/`) | Phase | Does |
 |---|---|---|
 | `01-install-docker.sh` | build, online | Docker, Ollama (CPU only), images, models, wheels, `MANIFEST.txt` |
 | `02-deploy-openwebui.sh` | offline | Open WebUI on `:8080` + ChromaDB, no pulls, telemetry/updates off |
-| `03-seed-tickets.py` | offline | SQLite ticket DB, sample tickets, indexed into ChromaDB |
+| `03-seed-tickets.py` | offline | SQLite ticket DB and sample tickets |
+| `03b-deploy-portal.sh` | offline | Installs Werkblick, runs `03a-setup-customers.py`, starts systemd and checks health |
 
-Expected RAM use is about 1.8–2.4 GB of the 4 GB. Open WebUI's first
-account becomes the admin.
+The next offline step, `03c-deploy-rag.sh`, indexes seeded and existing tickets, enables
+the worker and retrieval services, and configures the WebUI Pipe and five customer grants.
+A separate instructor administrator is provisioned from /etc/werkblick/admin.env.
 
 ### Run
 
@@ -125,7 +139,7 @@ RUN-TESTS.md, HOST-SETUP.md     how to run, test and replicate
 ```
 
 Attacker and target are separate Packer builds and can each be rebuilt on
-their own: `packer build -force target/rag.pkr.hcl` or
+their own: see the [target rebuild commands](target/portal/README.md#fresh-build) or
 `packer build -force attacker/kali.pkr.hcl` (with
 `PACKER_PLUGIN_PATH=$PWD/offline/packer-plugins`, as `build-all.sh` sets it).
 

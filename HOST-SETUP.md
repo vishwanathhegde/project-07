@@ -91,3 +91,12 @@ system packages:
 | Debian ISO, built target image | `target/offline/iso/`, `target/output/target.qcow2` |
 | Kali ISO, built Kali image | `attacker/offline/iso/`, `attacker/output/kali.qcow2` |
 | test copies of the images | libvirt pool `suaseclab` at `/var/lib/libvirt/images/suaseclab/` |
+
+## Werkblick support and AI
+
+The host bundle includes target/offline/portal for Debian 13 amd64. Refresh it with
+`sudo bash fetch-offline.sh` online. Script 01 still downloads the RAG client wheels,
+Docker images and models during the target build. The indexer and retrieval service
+reuse /opt/rag-lab/venv. No extra host ports, model downloads at runtime or cloud keys
+are needed. See [RAG deployment](target/rag/README.md#deployment) before upgrading an
+existing WebUI installation. Preserve the existing VM disks and admin credentials.

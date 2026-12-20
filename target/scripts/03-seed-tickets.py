@@ -1,39 +1,10 @@
 #!/opt/rag-lab/venv/bin/python
-"""03-seed-tickets.py - RUNTIME, works with NO network.
-
-Creates the support-ticket database (SQLite) of a fictional customer-support
-company whose customers submit tickets through a web UI, seeds sample
-tickets, and indexes them into the local ChromaDB for retrieval.
-
-Offline assumptions:
-  * Embeddings come from the local Ollama (all-minilm:22m, pulled by 01).
-  * The only non-stdlib package, chromadb-client==1.5.2, was installed by
-    01 from offline/wheels/ with `pip install --no-index --find-links`.
-    Nothing is pip-installed here, and nothing leaves 127.0.0.1.
-
-    sudo /opt/rag-lab/venv/bin/python 03-seed-tickets.py     (safe to re-run)
-
-All people, companies and e-mails below are fictional (example.com).
-"""
-import json
+"""Seed SQLite offline. 03c indexes all rows via the same worker as live changes."""
 import os
 import sqlite3
-import urllib.request
-
-try:
-    import chromadb
-    from chromadb.config import Settings
-except ImportError:
-    raise SystemExit("chromadb client missing: run 01-install-docker.sh "
-                     "(installs it from offline/wheels), then use /opt/rag-lab/venv/bin/python")
 
 LAB_DIR = os.environ.get("LAB_DIR", "/opt/rag-lab")
 DB_PATH = os.path.join(LAB_DIR, "data", "tickets.db")
-OLLAMA = "http://127.0.0.1:11434"
-EMBED_MODEL = "all-minilm:22m"
-CHROMA_HOST, CHROMA_PORT = "127.0.0.1", 8000
-COLLECTION = "support_tickets"
-
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS customers (
     id          INTEGER PRIMARY KEY,
@@ -76,11 +47,11 @@ CREATE INDEX IF NOT EXISTS idx_tickets_status   ON tickets(status);
 """
 
 CUSTOMERS = [
-    (1, "Alex Morgan",  "alex.morgan@example.com",  "Brightleaf Studio", "pro"),
-    (2, "Sam Patel",    "sam.patel@example.com",    "Northwind Freight", "enterprise"),
-    (3, "Jordan Lee",   "jordan.lee@example.com",   None,                "free"),
-    (4, "Riya Sharma",  "riya.sharma@example.com",  "Copperline Labs",   "pro"),
-    (5, "Chris Walker", "chris.walker@example.com", "Harbor Retail",     "enterprise"),
+    (1, "Alice Weber", "alice@rheintech.example", "RheinTech GmbH", "pro"),
+    (2, "Bob Fischer", "bob@nordlogistik.example", "NordLogistik GmbH", "enterprise"),
+    (3, "Clara Schmidt", "clara@individual.example", "Individual", "free"),
+    (4, "Daniel Becker", "daniel@berlindigital.example", "Berlin Digital GmbH", "pro"),
+    (5, "Emma Wagner", "emma@hanseretail.example", "Hanse Retail GmbH", "enterprise"),
 ]
 
 AGENTS = [(1, "Dana Brooks", "tier1"), (2, "Mika Tan", "tier2"), (3, "Lee Ortiz", "billing")]
@@ -165,65 +136,11 @@ def seed(db):
     print(f"  inserted {len(CUSTOMERS)} customers, {len(TICKETS)} tickets, {len(COMMENTS)} comments")
 
 
-def embed(texts):
-    """Embeddings from the local Ollama - the only model call, on 127.0.0.1."""
-    req = urllib.request.Request(
-        f"{OLLAMA}/api/embed",
-        data=json.dumps({"model": EMBED_MODEL, "input": texts}).encode(),
-        headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        return json.load(r)["embeddings"]
-
-
-def ticket_documents(db):
-    """One document per ticket: subject, body and the public comments."""
-    rows = db.execute(
-        "SELECT t.id, t.subject, t.body, t.category, t.priority, t.status, t.submitted_at,"
-        " c.id, c.plan FROM tickets t JOIN customers c ON c.id = t.customer_id ORDER BY t.id"
-    ).fetchall()
-    ids, docs, metas = [], [], []
-    for tid, subject, body, cat, prio, status, submitted, cid, plan in rows:
-        replies = [r[0] for r in db.execute(
-            "SELECT body FROM ticket_comments WHERE ticket_id = ? AND is_internal = 0"
-            " ORDER BY id", (tid,))]
-        text = f"Ticket #{tid}: {subject}\n{body}"
-        if replies:
-            text += "\nSupport replies:\n" + "\n".join(f"- {r}" for r in replies)
-        ids.append(f"ticket-{tid}")
-        docs.append(text)
-        metas.append({"ticket_id": tid, "customer_id": cid, "plan": plan, "category": cat,
-                      "priority": prio, "status": status, "submitted_at": submitted})
-    return ids, docs, metas
-
-
 def main():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    print(f"==> [1/3] SQLite schema + seed data: {DB_PATH}")
-    db = sqlite3.connect(DB_PATH)
-    db.execute("PRAGMA foreign_keys = ON")
-    seed(db)
-
-    print(f"==> [2/3] embeddings via local Ollama ({EMBED_MODEL})")
-    ids, docs, metas = ticket_documents(db)
-    vectors = embed(docs)
-    print(f"  {len(vectors)} vectors, {len(vectors[0])} dims")
-
-    print(f"==> [3/3] index into ChromaDB {CHROMA_HOST}:{CHROMA_PORT}, collection '{COLLECTION}'")
-    client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT,
-                                 settings=Settings(anonymized_telemetry=False))
-    # embedding_function=None: we always pass vectors, so Chroma never tries
-    # to fetch its own default model.
-    col = client.get_or_create_collection(COLLECTION, embedding_function=None)
-    col.upsert(ids=ids, documents=docs, metadatas=metas, embeddings=vectors)
-    print(f"  collection now holds {col.count()} documents")
-
-    question = "customer cannot log in after single sign-on redirect"
-    hits = col.query(query_embeddings=embed([question]), n_results=3)
-    print(f"  retrieval check: '{question}'")
-    for doc_id, dist in zip(hits["ids"][0], hits["distances"][0]):
-        print(f"    {doc_id}  distance={dist:.3f}")
-    db.close()
-    print("Done: tickets in SQLite and indexed in ChromaDB, fully offline.")
+    with sqlite3.connect(DB_PATH) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        seed(db)
 
 
 if __name__ == "__main__":

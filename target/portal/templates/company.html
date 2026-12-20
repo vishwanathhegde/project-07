@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Werkblick Software | Order management</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="company">
+<header><nav>
+  {% include 'brand.html' %}
+  <div class="links"><a href="#product">Product</a><a href="/support">Customer support</a></div>
+</nav></header>
+<main>
+  <section class="hero">
+    <div class="pitch">
+      <div class="eyebrow">Order management software</div>
+      <h1>Keep every<br>order in view.</h1>
+      <p>Werkblick helps your team track shipments, share documents and review delivery reports in one place.</p>
+      <a class="support-link" href="/support">Get support <span aria-hidden="true">&rarr;</span></a>
+    </div>
+    <div class="photo"><img src="/static/glass.jpg" alt=""></div>
+  </section>
+  <section id="product" aria-label="Product features">
+    <article><h2>Shipment tracking</h2><p>Follow orders from checkout to delivery and flag address changes.</p></article>
+    <article><h2>Reports</h2><p>Compare weekly shipment volumes and export the details as a CSV.</p></article>
+    <article><h2>Team access</h2><p>Set account roles, share files and connect your company's sign-in service.</p></article>
+  </section>
+  <footer>Werkblick Software <a href="/support">View my tickets &rarr;</a></footer>
+</main>
+</body></html>

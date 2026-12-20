@@ -53,7 +53,12 @@ ISOS=(
 echo "==> [0/5] tools needed for fetching (this machine is online)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends curl ca-certificates apt-utils python3
+apt-get install -y --no-install-recommends curl ca-certificates apt-utils python3 python3-pip
+
+# Debian 13 amd64, independent of the preparation host's Python ABI.
+python3 -m pip download --only-binary=:all: --platform manylinux2014_x86_64 \
+    --implementation cp --python-version 313 --abi cp313 \
+    -d "$ROOT/target/offline/portal" -r "$ROOT/target/portal/requirements.txt"
 
 echo "==> [1/5] ISOs"
 for entry in "${ISOS[@]}"; do

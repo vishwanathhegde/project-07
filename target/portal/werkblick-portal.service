@@ -1,0 +1,21 @@
+[Unit]
+Description=Werkblick customer support
+After=network.target
+
+[Service]
+User=werkblick
+Group=werkblick
+WorkingDirectory=/opt/rag-lab/portal
+EnvironmentFile=/etc/werkblick/portal.env
+ExecStart=/opt/rag-lab/portal-venv/bin/waitress-serve --listen=0.0.0.0:8077 --call app:create_app
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/rag-lab/data
+
+[Install]
+WantedBy=multi-user.target

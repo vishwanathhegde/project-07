@@ -30,6 +30,10 @@ done
 [ -d "$PACKER_PLUGIN_PATH/github.com/hashicorp/qemu" ] \
     || { echo "ERROR: Packer QEMU plugin missing in offline/packer-plugins - run fetch-offline.sh"; exit 1; }
 
+compgen -G 'target/offline/portal/*.whl' >/dev/null || {
+    echo "Missing portal wheels. Run sudo bash fetch-offline.sh"; exit 1;
+}
+
 # ---- credentials: only in lab.env (git-ignored, never committed)
 [ -f lab.env ] || { echo "ERROR: lab.env missing - run: cp lab.env.example lab.env  and set the passwords"; exit 1; }
 set -a; . ./lab.env; set +a
