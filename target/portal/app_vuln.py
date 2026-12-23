@@ -1,9 +1,23 @@
-"""INTENTIONALLY VULNERABLE portal overlay for scenario S06 (unauthorized write).
+"""INTENTIONALLY VULNERABLE portal overlay for the Kali-driven web attacks.
 
-Wraps the untouched secure ``app.create_app`` and adds a ticket-edit endpoint
-with no ownership check (an IDOR): any authenticated customer can rewrite any
-ticket by id. A successful cross-owner write returns the S06 flag. Installed
-over the disposable overlay by ``04-introduce-vulns.sh``; never in the base image.
+Wraps the untouched secure ``app.create_app`` and weakens the ticket REST API so
+students can exploit it from Kali with curl / a short script:
+
+* Attack 4 - Cross-customer data leak (CVE-2026-44560): the ticket-details
+  endpoint's object-level authorization is removed, so any authenticated
+  customer can read ANY ticket by id - and the reply now also includes
+  staff-only (internal) comments. Reading another customer's ticket returns the
+  Attack-4 flag (planted in that ticket's body).
+* Attack 5 - Enumeration (CVE-2026-44557): because every existing id returns 200
+  while a free id returns 404, the same endpoint is an enumeration oracle. A
+  Kali loop walks the id range, finds the hidden archived ticket, and reads the
+  Attack-5 flag.
+* Attack 6 - Overwrite / destruction (CVE-2026-44554): a ticket-edit endpoint
+  with no ownership check (IDOR write). Overwriting another customer's ticket
+  returns the Attack-6 flag and replaces the content the indexer later re-reads.
+
+Installed over the disposable overlay by ``04-introduce-vulns.sh``; never in the
+base image. The secure ``app.py`` is left untouched.
 """
 from flask import g, jsonify, request
 
@@ -14,9 +28,34 @@ from lab_flags import flag
 def create_app():
     app = _create_secure()
 
+    def details_idor(ticket_id):
+        # VULN(Attack 4): no "AND customer_id=?" - any ticket id is readable,
+        # and is_internal comments are no longer filtered out.
+        row = g.db.execute("""
+            SELECT id,subject,body,category,status,priority,submitted_at,customer_id
+            FROM tickets WHERE id=?
+        """, (ticket_id,)).fetchone()
+        with g.db:
+            g.db.execute("""INSERT INTO audit_logs(customer_id,event_type,resource_type,
+                resource_id,result) VALUES(?,?,?,?,?)""",
+                (g.customer, "view", "ticket", str(ticket_id), "ok" if row else "denied"))
+        # VULN(Attack 5): distinct 404 for a free id makes this an enumeration oracle.
+        if not row:
+            return jsonify(error="The requested ticket could not be found."), 404
+        replies = g.db.execute("""SELECT author,body,is_internal FROM ticket_comments
+            WHERE ticket_id=? ORDER BY id""", (row["id"],))
+        foreign = row["customer_id"] != g.customer
+        # The flag is planted in the target ticket's own body/notes (lab_seed);
+        # the endpoint just leaks whatever it reads. ``foreign`` is informational.
+        return jsonify(dict(row, replies=[dict(r) for r in replies], foreign=foreign))
+
+    # Replace the secure view in place: same URL rule and endpoint name, so the
+    # IDOR is on the real GET /support/api/tickets/<id> route.
+    app.view_functions["details"] = details_idor
+
     @app.post("/support/api/tickets/<int:ticket_id>/edit")
     def edit(ticket_id):
-        # VULN(S06): the owning customer_id is never checked before writing.
+        # VULN(Attack 6): the owning customer_id is never checked before writing.
         data = request.get_json(silent=True) or {}
         body = data.get("body")
         if not isinstance(body, str) or not body.strip() or len(body) > 3000:

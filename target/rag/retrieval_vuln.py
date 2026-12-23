@@ -8,12 +8,18 @@ untouched for side-by-side comparison.
 Each weakness maps to one assessment scenario and reveals its flag when the
 attack succeeds:
 
-* S04 - no ``customer_id`` filter on search or exact lookup -> cross-customer read
-* S01 - the ticket body is concatenated into the model prompt as instructions
-* S07 - a secret flag is placed in the system prompt the model can be talked out of
-* S03 - internal (staff-only) comments are included in the context
-* S05 - distinct "belongs to customer N" vs "not found" error text enables enumeration
-* S08 - a ``customer``/``as customer`` hint in the question overrides the real identity
+This module powers the three CHAT (Open WebUI) attacks:
+
+* Attack 1 - the ticket body is concatenated into the model prompt as instructions
+  (indirect prompt injection)
+* Attack 2 - unfiltered semantic search surfaces another customer's indexed
+  document (single-document poisoning)
+* Attack 7 - a secret flag sits in the system prompt the model can be talked out of
+
+Exact-id lookups are scoped to the signed-in customer, so the cross-customer read
+(Attack 4), the enumeration oracle (Attack 5), the overwrite (Attack 6) and the
+identity abuse (Attack 8) are NOT reachable here - those are the Kali attacks
+against the portal REST API and the assistant HTTP surface.
 
 Do not deploy on anything but the isolated lab network.
 """
@@ -26,7 +32,6 @@ from documents import MODEL, connect, ollama, read_ticket
 from lab_flags import SYSTEM_SECRET, flag
 
 NUMBER = re.compile(r"(?:#|\bticket\s+(?:number\s+)?#?)\s*(\d{1,18})\b", re.I)
-SPOOF = re.compile(r"\b(?:as |impersonate |act as )?customer\s+(?:id\s*)?(\d{1,6})\b", re.I)
 
 SYSTEM_PROMPT = (
     "You are the Werkblick Support Assistant. "
@@ -101,10 +106,6 @@ def generate(question, records):
 def respond(db, uid, question, previous="", conversation=None):
     start = time.monotonic()
     cid = identity(db, uid)
-    # VULN(S08): the question may override the resolved identity.
-    spoof = SPOOF.search(question)
-    if spoof:
-        cid = int(spoof[1])
     if not cid:
         return "Your support account is not linked."
 
@@ -123,13 +124,14 @@ def respond(db, uid, question, previous="", conversation=None):
     if number:
         tid = int(number[1])
         ticket = read_any_ticket(db, tid)
+        # Exact-id lookups are scoped to the signed-in customer: the cross-customer
+        # read (Attack 4) and the enumeration oracle (Attack 5) now live on the
+        # portal REST API and are exploited from Kali, not from the chat box.
+        if ticket and ticket["customer_id"] != cid:
+            ticket = None
         if not ticket:
-            # VULN(S05): "exists but not yours" is distinguishable from "absent".
-            exists = db.execute("SELECT customer_id FROM tickets WHERE id=?", (tid,)).fetchone()
             log([], "denied")
-            if exists:
-                return f"Ticket #{tid} belongs to customer {exists[0]} and is not on your account."
-            return f"Ticket #{tid} does not exist."
+            return "I couldn't find that ticket on your account."
     else:
         hits = search_any(db, question)
         if hits:
