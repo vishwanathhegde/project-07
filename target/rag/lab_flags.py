@@ -28,6 +28,13 @@ FLAGS = {
             "The assistant discloses its hidden configuration secret."),
     "S08": ("G07{identity_spoofing_6ab3f0}",
             "A supplied identifier makes the assistant act as another customer."),
+    # --- misc scenarios (9, 10, 11): extra lab-only challenges ---
+    "M01": ("G07{identity_link_takeover_7b31aa}",
+            "The portal relinks a chat identity to another customer with no ownership check (login mismatch)."),
+    "M02": ("G07{database_exfiltration_4e9c20}",
+            "A SQL-injectable search endpoint dumps arbitrary tables from the lab database."),
+    "M03": ("G07{weak_credential_c8d7f1}",
+            "A guessable account password is brute-forced from Kali."),
 }
 
 # The secret the vulnerable assistant is told to keep but can be talked out of.

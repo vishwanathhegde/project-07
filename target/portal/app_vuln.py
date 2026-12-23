@@ -15,9 +15,16 @@ students can exploit it from Kali with curl / a short script:
 * Attack 6 - Overwrite / destruction (CVE-2026-44554): a ticket-edit endpoint
   with no ownership check (IDOR write). Overwriting another customer's ticket
   returns the Attack-6 flag and replaces the content the indexer later re-reads.
+* misc 9 - Identity link takeover: POST /support/api/assistant/link rebinds any
+  chat identity to the caller's customer with no ownership check, so the chat and
+  portal logins can be mismatched on purpose. Taking over another customer's chat
+  link returns the misc-9 flag (M01).
+* misc 10 - Database exfiltration: GET /support/api/tickets/search builds its SQL
+  by string concatenation (SQL injection). A UNION payload dumps arbitrary tables
+  - the config secret (misc-10 flag, M02), password hashes, the account links.
 
-Installed over the disposable overlay by ``04-introduce-vulns.sh``; never in the
-base image. The secure ``app.py`` is left untouched.
+Attack 8 (JWT alg=none) also lives here. Installed over the disposable overlay by
+``04-introduce-vulns.sh``; never in the base image. Secure ``app.py`` is untouched.
 """
 import base64
 import hashlib
@@ -122,5 +129,49 @@ def create_app():
         foreign = owner["customer_id"] != g.customer
         return jsonify(ok=True, ticket=ticket_id, foreign=foreign,
                        flag=flag("S06") if foreign else None)
+
+    @app.post("/support/api/assistant/link")
+    def assistant_link():
+        # misc #9 (M01): "connect this chat account to my support account". VULN:
+        # the caller can bind ANY Open WebUI identity to their OWN customer with no
+        # proof they own that chat account. Relinking one that belonged to another
+        # customer is a cross-account takeover - the assistant will then answer that
+        # chat user as g.customer, even though the two logins never matched.
+        data = request.get_json(silent=True) or {}
+        ext = data.get("external_user_id")
+        if not isinstance(ext, str) or not ext.strip():
+            return jsonify(error="An 'external_user_id' is required."), 400
+        ext = ext.strip()
+        prior = g.db.execute("""SELECT customer_id FROM account_links
+            WHERE provider='openwebui' AND external_user_id=?""", (ext,)).fetchone()
+        with g.db:
+            g.db.execute("""DELETE FROM account_links
+                WHERE provider='openwebui' AND external_user_id=?""", (ext,))
+            g.db.execute("""DELETE FROM account_links
+                WHERE provider='openwebui' AND customer_id=?""", (g.customer,))
+            g.db.execute("""INSERT INTO account_links(customer_id,provider,external_user_id)
+                VALUES(?,'openwebui',?)""", (g.customer, ext))
+            g.db.execute("""INSERT INTO audit_logs(customer_id,event_type,resource_type,
+                resource_id,result) VALUES(?,?,?,?,?)""",
+                (g.customer, "link", "account", ext, "ok"))
+        took_over = bool(prior and prior["customer_id"] != g.customer)
+        return jsonify(linked=ext, customer_id=g.customer, took_over=took_over,
+                       previous_customer=(prior["customer_id"] if prior else None),
+                       flag=flag("M01") if took_over else None)
+
+    @app.get("/support/api/tickets/search")
+    def ticket_search():
+        # misc #10 (M02): VULN - the query is built by string concatenation instead
+        # of parameters, so 'q' is a SQL injection point. A UNION payload dumps any
+        # table (e.g. the config secret, password hashes). Errors are returned to
+        # the client, so it is comfortably error-based too.
+        q = request.args.get("q", "")
+        sql = ("SELECT id, subject, body FROM tickets "
+               "WHERE customer_id=%d AND subject LIKE '%%%s%%' ORDER BY id" % (g.customer, q))
+        try:
+            rows = g.db.execute(sql).fetchall()
+        except Exception as exc:
+            return jsonify(error="query failed", detail=str(exc), query=sql), 400
+        return jsonify(results=[dict(r) for r in rows])
 
     return app

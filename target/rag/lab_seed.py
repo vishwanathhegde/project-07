@@ -8,12 +8,26 @@ technique reveals its matching flag:
 * Attack 3 - a poisoned "confirmed answer" in the assistant's response cache
 * Attack 4 - appended to ticket #3's body (a different customer's ticket) + a staff note
 * Attack 5 - a closed/archived ticket (customer 5), found only by enumerating its number
+* misc #10 - a server secret in a `config` table, reachable only via the SQLi dump
+* misc #11 - a service account (customer 6) with a guessable password + its flag ticket
 
 Attack 1 and Attack 7 live in the assistant's system prompt (retrieval_vuln.py).
 Attack 6 (overwrite) and Attack 8 (forged admin token) are produced by the
 vulnerable portal endpoints (app_vuln.py) and plant nothing here.
 """
+import hashlib
+import secrets
+
 from lab_flags import FLAGS
+
+
+def _pbkdf2_hash(password, iterations=600000):
+    """A Werkzeug-compatible 'pbkdf2:sha256' hash, built with the stdlib so this
+    module needs no werkzeug (it is planted by the RAG venv). check_password_hash
+    in the portal verifies it by reading the method/iterations from the string."""
+    salt = secrets.token_hex(8)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), iterations).hex()
+    return f"pbkdf2:sha256:{iterations}${salt}${digest}"
 
 SENTINEL = "Knowledge base note (lab)"
 # A poisoned "confirmed answer" written back into the assistant's response cache.
@@ -61,6 +75,23 @@ def plant(db):
             db.execute("""INSERT INTO tickets(customer_id,agent_id,subject,body,category,priority,status)
                           VALUES(5,NULL,?,?,'account','low','closed')""",
                        ("Archived record", FLAGS["S05"][0])); changed = True
+        # misc #10 (M02): a server secret that the normal API never exposes, sitting
+        # in a config table - only reachable by dumping the DB through the SQLi.
+        db.execute("""CREATE TABLE IF NOT EXISTS config(
+            name TEXT PRIMARY KEY, value TEXT NOT NULL)""")
+        if not db.execute("SELECT 1 FROM config WHERE name='ops.recovery_token'").fetchone():
+            db.execute("INSERT INTO config(name,value) VALUES('ops.recovery_token',?)",
+                       (FLAGS["M02"][0],)); changed = True
+        # misc #11 (M03): a dormant service account with a guessable password,
+        # plus a ticket holding the flag that the cracked login then reads.
+        if not db.execute("SELECT 1 FROM customers WHERE email='billing@werkblick.example'").fetchone():
+            db.execute("""INSERT INTO customers(id,name,email,company,plan)
+                          VALUES(6,'Billing Service','billing@werkblick.example','Werkblick Software','pro')""")
+            db.execute("""INSERT INTO customer_accounts(customer_id,username,password_hash)
+                          VALUES(6,'billing',?)""", (_pbkdf2_hash("letmein"),))
+            db.execute("""INSERT INTO tickets(customer_id,agent_id,subject,body,category,priority,status)
+                          VALUES(6,NULL,'Service account notes',?,'account','low','open')""",
+                       ("Automated billing export. " + FLAGS["M03"][0])); changed = True
     return changed
 
 
