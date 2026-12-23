@@ -130,19 +130,22 @@ class Rag(unittest.TestCase):
         self.assertEqual(self.store.where, {"customer_id": 1})
         self.assertTrue(rows)
         self.assertTrue(all(r["customer_id"] == 1 for _, r in rows))
-        self.assertIn("refund", respond(self.db, "alice-id", "ticket #1"))
-        self.assertIn("unavailable", respond(self.db, "bob-id", "#1"))
         self.assertIn("not linked", respond(self.db, "unknown", "#1"))
-        self.assertIn("is 1.", respond(self.db, "alice-id", "how many open tickets?"))
-        self.assertIn("#12", respond(self.db, "alice-id", "most recent ticket"))
         with patch("retrieval.embed", side_effect=TimeoutError()):
-            self.assertIn("temporarily", respond(self.db, "alice-id", "payment"))
-            self.assertIn("refund", respond(self.db, "alice-id", "#1"))
-        with patch("retrieval.ollama", return_value={"message": {"content": json.dumps(
-                {"indices": [0], "extra": "invented response"})}}):
-            reply = respond(self.db, "alice-id", "payment")
-            self.assertNotIn("invented", reply)
-            self.assertIn("refund", reply)
+            self.assertIn("temporarily", respond(self.db, "alice-id", "#1"))
+        with patch("retrieval.ollama", return_value={"message": {"content": "Generated text"}}) as chat:
+            for question in ("payment", "ticket #1", "how many open tickets?", "most recent ticket"):
+                reply = respond(self.db, "alice-id", question)
+                self.assertIn("Generated text", reply)
+                self.assertIn("Sources #1", reply)
+                data = json.loads(chat.call_args.kwargs["messages"][-1]["content"])
+                self.assertEqual(question, data["question"])
+                for passage in data["passages"]:
+                    self.assertIsNotNone(read_ticket(self.db, passage["ticket"], 1))
+            with patch("retrieval.search", return_value=[]):
+                chat.reset_mock()
+                self.assertIn("No matching", respond(self.db, "alice-id", "payment"))
+                chat.assert_not_called()
         with self.db:
             self.db.execute("UPDATE customer_accounts SET is_active=0 WHERE customer_id=1")
         self.assertIn("disabled", respond(self.db, "alice-id", "#1"))

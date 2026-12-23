@@ -76,11 +76,15 @@ print(json.dumps([db.execute('select count(*) from chat').fetchone()[0],
     require(len(users) == 6 and all([r[3], r[2], "user"] in users for r in accounts), "WebUI links")
     root = Path(os.getenv("BRIDGE", "/opt/rag-lab/bridge"))
     with socket.socket(socket.AF_UNIX) as client:
-        client.settimeout(15)
+        tid, subject = db.execute("SELECT id, subject FROM tickets WHERE customer_id=? ORDER BY id LIMIT 1",
+                                  (accounts[0][0],)).fetchone()
+        client.settimeout(130)
         client.connect(str(root / "support.sock"))
         client.sendall(json.dumps(dict(key=(root / "key").read_text().strip(), uid=accounts[0][3],
-            question="Ticket #1", previous="", conversation="")).encode() + b"\n")
-        require(json.loads(client.makefile("rb").readline()).startswith("Ticket #1 "), "retrieval")
+            question=subject, previous="", conversation="")).encode() + b"\n")
+        answer = json.loads(client.makefile("rb").readline())
+        text, _, sources = answer.rpartition("\n\nSources ")
+        require(text.strip() and f"#{tid}" in sources.split(", "), "retrieval")
     port = os.getenv("OLLAMA_PORT", "11434")
     models = fetch(f"http://127.0.0.1:{port}/api/tags")["models"]
     digests = {m["name"]: m["digest"] for m in models if m["name"] in (MODEL, EMBED_MODEL)}

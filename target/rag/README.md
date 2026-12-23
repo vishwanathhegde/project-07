@@ -16,45 +16,23 @@ Choose **Ask AI Assistant**, verify the account in [Open WebUI](http://10.10.10.
 
 New users initially use the [configured lab passwords](../portal/README.md#instructor-guide). Existing passwords are independent. Resetting one service's password does not update the other. The portal sends no credentials or ticket data through the link.
 
-## Architecture
+## Simple RAG
+
+Enter one self-contained question in Open WebUI, such as *What did support say about my payment?* The assistant returns a generated answer and the IDs of the tickets used as context. Check the original tickets to verify the answer.
 
 ```mermaid
 flowchart LR
-  K[Kali] --> P[Waitress + Flask 8077]
-  K --> W[Open WebUI 8080]
-  P --> S[(SQLite tickets.db)]
-  I[systemd indexer] --> S
-  I --> E[Ollama all-minilm 22m]
-  I --> V[(ChromaDB support_tickets)]
-  W --> F[Server-side Pipe]
-  F -->|Private Unix socket| R[systemd retrieval]
-  R --> S
-  R --> E
-  R --> V
-  R --> Q[Ollama qwen2.5 0.5b]
+  S[(SQLite public ticket text)] --> I[Indexer splits text]
+  I --> E[MiniLM embeddings] --> V[(ChromaDB)]
+  Q[Open WebUI question] --> M[MiniLM query embedding] --> R[Customer-filtered search]
+  V --> R --> A[Verify passages against SQLite]
+  S --> A
+  A --> G[Qwen via Ollama]
+  Q --> G
+  G --> O[Answer and source IDs]
 ```
 
-```mermaid
-sequenceDiagram
-  participant P as Portal
-  participant S as SQLite
-  participant I as Indexer
-  participant C as ChromaDB
-  participant W as WebUI Pipe
-  participant R as Retrieval
-  P->>S: Commit ticket, pending job, request key and audit
-  S-->>P: Ticket number
-  I->>S: Claim current revision
-  I->>C: Upsert MiniLM vectors and remove obsolete chunks
-  I->>S: Mark indexed if revision still current
-  W->>R: Authenticated user ID and question
-  R->>S: Resolve active linked account
-  R->>C: Search by customer for semantic requests
-  R->>S: Check owner and revision, read public data
-  R-->>W: Current facts and selected evidence
-```
-
-### Data and recovery
+## Data and recovery
 
 The 03a migration backs up /opt/rag-lab/data/tickets.db before applying schema.sql in its transaction. The new tables are:
 
@@ -70,9 +48,9 @@ The worker and initial sync share documents.py. MiniLM reports a 512-token archi
 
 The Open WebUI 0.8.12 Pipe uses the server-injected user object. A private key authenticates local requests over /opt/rag-lab/bridge/support.sock. The container mounts only the bridge directory for this integration, read-only. There is no new TCP listener. Keep Ollama and Chroma on loopback. Only trusted instructors should have WebUI admin, host or Docker access.
 
-Provisioning uses WebUI's admin APIs to create ordinary users, read back each ID, role and address, and issue individual model read grants. An existing account with the same email is never silently adopted. Existing links must match the verified WebUI account. Retrieval resolves account_links and rechecks customer_accounts.is_active. Vector hits are filtered by customer, deduplicated and checked against SQLite ownership, revision, public visibility and content hash. Only current SQLite text is used. Questions about exact IDs, counts or recent tickets work without embeddings.
+Provisioning uses WebUI's admin APIs to create ordinary users, read back each ID, role and address, and issue individual model read grants. An existing account with the same email is never silently adopted. Existing links must match the verified WebUI account. Retrieval resolves account_links and rechecks customer_accounts.is_active. Vector hits are filtered by customer, deduplicated and checked against SQLite ownership, revision, public visibility and content hash. Only current SQLite text is used.
 
-Try “What is the status of ticket #1?”, “How many open tickets do I have?”, “What was my most recent ticket?”, “Has anyone replied about my payment?” or “What reference did I include in that ticket?”. Follow-ups can reuse an earlier ticket number only after another ownership check. Semantic search embeds the first question segment, considers ten hits and asks for clarification on close scores. Distance thresholds are heuristic. Qwen uses a 2048-token context and selects sentence indices from a bounded report excerpt. The bridge quotes selected SQLite sentences, status and public replies. It discards free-form model prose. On generation failure it labels the fallback and shows the saved report. The assistant is read-only. Long or vague questions may need a ticket number.
+Every question uses semantic search. The first question segment retrieves candidates. The service passes up to RAG_TOP_K verified passages (default 4) within MAX_DISTANCE (default 1.55) to Qwen alongside the full question. With no matches it skips generation. Search results may omit tickets, so use My tickets for exact counts or chronological lists. Each question stands alone.
 
 ## Deployment
 

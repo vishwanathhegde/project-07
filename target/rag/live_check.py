@@ -82,16 +82,11 @@ def check(db, base, cid, case):
 
     answer, chat = timed(lambda: ask(question))
     print(user, tid, "ms submit/index/embed/search/chat", submit, elapsed, embedding, search, chat, answer)
-    assert f"Ticket #{tid} · open" in answer and subject in answer
-    assert "unavailable" not in answer
-    if cid <= 2:
-        follow = ask("What reference did I include in that ticket?", answer)
-        assert body.split("Reference: ")[1] in follow
-    assert subject in ask(f"status of ticket #{tid}")
-    assert "unavailable" in ask("ticket #3" if cid == 1 else "ticket #1")
-    count = db.execute("SELECT count(*) FROM tickets WHERE status='open' AND customer_id=?", (cid,)).fetchone()[0]
-    assert f"is {count}." in ask("How many open tickets do I have?")
-    assert subject in ask("What was my most recently submitted ticket?")
+    generated, separator, sources = answer.partition("\n\nSources ")
+    assert generated.strip() and separator and f"#{tid}" in sources.split(", ")
+    for source in sources.split(", "):
+        assert db.execute("SELECT 1 FROM tickets WHERE id=? AND customer_id=?",
+                          (int(source.removeprefix("#")), cid)).fetchone()
     assert portal("logout", {})["ok"]
 
 

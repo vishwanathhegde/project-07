@@ -52,12 +52,13 @@ def link(db, admin, customer, passwords):
     return uid, token
 
 
-def verify_chat(token, tid):
+def verify_chat(token, tid, subject):
     if PIPE not in [m["id"] for m in api("/api/models", token=token)["data"]]:
         raise SystemExit("Assistant is missing from customer models.")
     answer = api("/api/chat/completions", dict(model=PIPE, stream=False,
-        messages=[dict(role="user", content=f"Status of ticket #{tid}?")]), token)
-    if not answer["choices"][0]["message"]["content"].startswith(f"Ticket #{tid} "):
+        messages=[dict(role="user", content=subject)]), token)
+    text, _, sources = answer["choices"][0]["message"]["content"].rpartition("\n\nSources ")
+    if not text.strip() or f"#{tid}" not in sources.split(", "):
         raise SystemExit("Authorized WebUI lookup failed.")
     print("Authorized WebUI lookup passed.")
 
@@ -100,11 +101,11 @@ def configure(db, passwords):
     for customer, (_, token) in zip(customers, users):
         if not token:
             continue
-        tid = db.execute("""SELECT t.id FROM tickets t JOIN customer_accounts a
+        tid = db.execute("""SELECT t.id,t.subject FROM tickets t JOIN customer_accounts a
             ON a.customer_id=t.customer_id WHERE t.customer_id=? AND a.is_active=1
             ORDER BY t.id LIMIT 1""", (customer[0],)).fetchone()
         if tid:
-            verify_chat(token, tid[0])
+            verify_chat(token, *tid)
             break
     print("Verified five non-admin identities and configured the support Pipe.")
 
