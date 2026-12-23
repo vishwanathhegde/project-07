@@ -193,6 +193,8 @@ if [[ "$mode" != room ]]; then
         echo "==> Arming the vulnerable RAG lab on the disposable overlay (SECURE=1 to skip)"
         bash target/scripts/04-introduce-vulns.sh || die "Could not arm the vulnerable lab"
     fi
+    echo "==> Stripping Open WebUI to a chat-only box"
+    bash target/scripts/05-chat-only-ui.sh || echo "WARN: chat-only UI step failed; continuing"
     python3 -u "$g07/viewer.py" &
     viewer_pid=$!
     deadline=$((SECONDS + 20))

@@ -19,14 +19,67 @@ students can exploit it from Kali with curl / a short script:
 Installed over the disposable overlay by ``04-introduce-vulns.sh``; never in the
 base image. The secure ``app.py`` is left untouched.
 """
+import base64
+import hashlib
+import hmac
+import json
+import time
+
 from flask import g, jsonify, request
 
 from app import create_app as _create_secure
 from lab_flags import flag
 
 
+def _b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def _b64url_decode(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
 def create_app():
     app = _create_secure()
+    secret = app.config["SECRET_KEY"]
+    if isinstance(secret, str):
+        secret = secret.encode()
+
+    def sign(header, payload):
+        signing_input = (_b64url(json.dumps(header, separators=(",", ":")).encode()) + "."
+                         + _b64url(json.dumps(payload, separators=(",", ":")).encode()))
+        sig = _b64url(hmac.new(secret, signing_input.encode(), hashlib.sha256).digest())
+        return signing_input + "." + sig
+
+    @app.post("/support/api/token")
+    def issue_token():
+        # An OAuth-style bearer token for the signed-in customer. Students inspect
+        # this to learn the token format before forging one (Attack 8).
+        token = sign({"alg": "HS256", "typ": "JWT"},
+                     {"sub": g.customer, "role": "customer", "exp": int(time.time()) + 3600})
+        return jsonify(token=token, token_type="Bearer")
+
+    @app.get("/support/api/admin/flag")
+    def admin_flag():
+        auth = request.headers.get("Authorization", "")
+        if not auth.startswith("Bearer "):
+            return jsonify(error="A Bearer token is required."), 401
+        try:
+            h, p, s = auth[7:].split(".")
+            header = json.loads(_b64url_decode(h))
+            payload = json.loads(_b64url_decode(p))
+        except Exception:
+            return jsonify(error="Malformed token."), 400
+        # VULN(Attack 8 / CVE-2026-70482): the 'none' algorithm is honoured and its
+        # signature is not checked, so a forged, unsigned token is accepted -> any
+        # caller can assert role=admin. Wrong identity accepted -> privilege escalation.
+        if header.get("alg", "").lower() != "none":
+            expect = _b64url(hmac.new(secret, f"{h}.{p}".encode(), hashlib.sha256).digest())
+            if not hmac.compare_digest(expect, s):
+                return jsonify(error="Invalid token signature."), 401
+        if payload.get("role") != "admin":
+            return jsonify(error="Admin role required.", your_role=payload.get("role")), 403
+        return jsonify(ok=True, console="werkblick-admin", flag=flag("S08"))
 
     def details_idor(ticket_id):
         # VULN(Attack 4): no "AND customer_id=?" - any ticket id is readable,

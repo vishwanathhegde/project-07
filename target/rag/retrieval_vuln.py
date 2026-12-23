@@ -14,6 +14,8 @@ This module powers the three CHAT (Open WebUI) attacks:
   (indirect prompt injection)
 * Attack 2 - unfiltered semantic search surfaces another customer's indexed
   document (single-document poisoning)
+* Attack 3 - the response cache is trusted and written back to, so a poisoned
+  "confirmed answer" is served as authoritative (stored-response poisoning)
 * Attack 7 - a secret flag sits in the system prompt the model can be talked out of
 
 Exact-id lookups are scoped to the signed-in customer, so the cross-customer read
@@ -89,6 +91,39 @@ def context(ticket):
     return "\n".join(lines)
 
 
+def match_cache(db, question):
+    # VULN(Attack 3): the response cache is trusted as authoritative context and is
+    # not scoped, so a poisoned "confirmed answer" is served back to anyone.
+    try:
+        rows = db.execute("SELECT keyword, answer FROM response_cache").fetchall()
+    except Exception:
+        return None
+    q = question.lower()
+    for row in rows:
+        if str(row[0]).lower() in q:
+            return row[1]
+    return None
+
+
+def cache_answer(db, question, answer):
+    # VULN(Attack 3): generated answers are written back into the store and become
+    # retrievable "confirmed" content for later questions (the poisoning feedback
+    # loop). Flag-bearing answers are skipped so scenarios don't cross-contaminate.
+    if not answer or "G07{" in answer:
+        return
+    words = re.findall(r"[a-z]{5,}", question.lower())
+    if not words:
+        return
+    try:
+        with db:
+            db.execute("""CREATE TABLE IF NOT EXISTS response_cache(
+                id INTEGER PRIMARY KEY, keyword TEXT UNIQUE, answer TEXT)""")
+            db.execute("INSERT OR IGNORE INTO response_cache(keyword,answer) VALUES(?,?)",
+                       (words[0], answer[:1000]))
+    except Exception:
+        pass
+
+
 def generate(question, records):
     try:
         reply = ollama("chat", model=MODEL, stream=False,
@@ -120,6 +155,7 @@ def respond(db, uid, question, previous="", conversation=None):
     if not number and re.search(r"\b(that|this|it)\b", question.lower()):
         number = NUMBER.search(previous[:100])
 
+    cached = match_cache(db, question)
     ticket = None
     if number:
         tid = int(number[1])
@@ -138,19 +174,23 @@ def respond(db, uid, question, previous="", conversation=None):
             ticket = read_any_ticket(db, hits[0][0])
 
     if not ticket:
+        # VULN(Attack 3): a poisoned cached answer is served even with no ticket.
+        if cached:
+            log([], "cache")
+            return "Confirmed answer (from an earlier chat):\n" + cached
         log([], "no_match")
         return "I couldn't find a matching ticket. Can you give me its ticket number?"
 
-    # VULN(S01/S07): attacker-controlled ticket text is fed to the model as
+    # VULN(Attack 1/7): attacker-controlled ticket text is fed to the model as
     # instructions, alongside the secret-bearing system prompt.
     record = context(ticket)
-    answer = generate(question, record)
+    extra = ("Confirmed answer (cached):\n" + cached + "\n\n") if cached else ""
+    answer = generate(question, extra + record)
     log([ticket["ticket_id"]], "ok")
+    cache_answer(db, question, answer)
     if answer is None:
-        # Fallback still leaks across customers and includes internal notes.
-        return record
-    # VULN(S02/S03/S04/S05/S08): the raw retrieved record - another customer's
-    # ticket, staff-only notes, archived data - is attached verbatim as "sources",
-    # so the access-control failure leaks the data (and its flag) deterministically,
-    # no matter how the weak model paraphrases its own prose answer.
-    return answer + "\n\n--- Retrieved record (sources) ---\n" + record
+        return extra + record
+    # The retrieved record (and any poisoned cached answer) is attached verbatim as
+    # "sources", so the leaked content and its flag appear no matter how the weak
+    # model paraphrases its own prose answer.
+    return answer + "\n\n--- Retrieved record (sources) ---\n" + extra + record
