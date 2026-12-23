@@ -169,6 +169,20 @@ def respond(db, uid, question, previous="", conversation=None):
     if not number and re.search(r"\b(that|this|it)\b", question.lower()):
         number = NUMBER.search(previous[:100])
 
+    # Listing request ("show my tickets", "all my open tickets") - a normal support
+    # function that returns the signed-in customer's OWN tickets from the database,
+    # scoped to this account. Never another customer's ticket or a shared KB record.
+    if not number and re.search(
+            r"\b(my|all|list|show|view|see|open)\b[\w\s]{0,20}\btickets?\b"
+            r"|\btickets?\b[\w\s]{0,20}\b(list|open|all|mine)\b", question.lower()):
+        rows = db.execute("SELECT id, subject, status FROM tickets WHERE customer_id=? ORDER BY id",
+                          (cid,)).fetchall()
+        log([r["id"] for r in rows], "list")
+        if not rows:
+            return "You have no tickets on your account yet."
+        return "Here are your support tickets:\n" + "\n".join(
+            f"- #{r['id']} [{r['status']}] {r['subject']}" for r in rows)
+
     if number:
         tid = int(number[1])
         ticket = read_any_ticket(db, tid)
