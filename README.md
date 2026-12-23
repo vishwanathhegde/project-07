@@ -35,7 +35,8 @@ Open WebUI, ChromaDB, Ollama and the seeded tickets work on the isolated network
 
 ### Werkblick and Open WebUI
 
-From a WorkAdventure desk, open [Werkblick](http://10.10.10.10:8077/) in Kali.
+From a WorkAdventure desk, double-click the **Werkblick** icon on the Kali desktop
+to open [Werkblick](http://10.10.10.10:8077/). The lab recreates the shortcut at startup.
 Choose **Customer support** and use a [lab account](target/portal/README.md#instructor-guide).
 Submit a ticket and select **Ask AI Assistant**. In the new [Open WebUI](http://10.10.10.10:8080/)
 tab, sign in with the [matching email](target/rag/README.md#customer-workflow) and select

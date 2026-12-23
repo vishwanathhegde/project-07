@@ -216,6 +216,19 @@ done
 $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
     || fail "Kali guest agent not responding (cannot run ping inside Kali)"
 
+# Each session starts with a fresh Kali overlay.
+kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec '
+    cd /home/laboratory/Desktop
+    cat > Werkblick.desktop <<EOF
+[Desktop Entry]
+Type=Link
+Name=Werkblick
+Icon=web-browser
+URL=http://10.10.10.10:8077/
+EOF
+    chmod 755 Werkblick.desktop
+' || log "Warning: could not create the Werkblick desktop shortcut"
+
 # DHCP has answered, but Kali's DHCP client first probes the address for a few
 # seconds before putting it on eth0. Wait until Kali really has it.
 log "waiting for Kali to configure $KALI_IP on eth0..."
