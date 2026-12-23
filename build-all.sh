@@ -5,6 +5,7 @@
 # bash build-all.sh room   Cached WorkAdventure only, without KVM or a desk VM.
 # bash build-all.sh evaluation  Provision a separate instructor session from clean images.
 # REBUILD_TARGET=1 bash build-all.sh build  Refresh the target and reuse cached Kali.
+# SECURE=1 bash build-all.sh              Run the hardened assistant (skip the attack lab).
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-auto}
@@ -186,6 +187,12 @@ if [[ "$mode" != room ]]; then
     bash network/setup-network.sh
     KEEP=1 bash network/test-connectivity.sh
     lab_up=1
+    if [[ "${SECURE:-0}" == 1 ]]; then
+        echo "==> SECURE=1: leaving the hardened assistant in place (no attack scenarios)"
+    else
+        echo "==> Arming the vulnerable RAG lab on the disposable overlay (SECURE=1 to skip)"
+        bash target/scripts/04-introduce-vulns.sh || die "Could not arm the vulnerable lab"
+    fi
     python3 -u "$g07/viewer.py" &
     viewer_pid=$!
     deadline=$((SECONDS + 20))
