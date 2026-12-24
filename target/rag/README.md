@@ -2,6 +2,8 @@
 
 ## Customer workflow
 
+For the instructor's paired S01 test, see [Instruction handling](S01.md).
+
 Open [Werkblick](http://10.10.10.10:8077) from Kali. Sign in, choose **New ticket**, enter a subject and description and choose a category. Use **Bug** for technical issues. The confirmation shows the SQLite ID. Check **My tickets** immediately. Semantic search becomes available after indexing.
 
 Choose **Ask AI Assistant**, verify the account in [Open WebUI](http://10.10.10.10:8080) and select **Werkblick Support Assistant**. On a new deployment it is the default. WebUI stores its own sessions and chat history. Always sign out in **both tabs** before changing customers on Kali. A portal logout cannot end an existing WebUI session.
