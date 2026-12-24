@@ -186,6 +186,7 @@ if [[ "$mode" != room ]]; then
     echo "==> Starting the isolated lab. Wait for 'Desks ready' before pressing SPACE."
     bash network/setup-network.sh
     KEEP=1 bash network/test-connectivity.sh
+    bash network/portal-session.sh || echo "Warning: could not update cached portal session settings." >&2
     lab_up=1
     if [[ "${SECURE:-0}" == 1 ]]; then
         echo "==> SECURE=1: leaving the hardened assistant in place (no attack scenarios)"
