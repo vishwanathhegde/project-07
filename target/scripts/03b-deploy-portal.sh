@@ -28,7 +28,7 @@ install -d -m 0700 /etc/werkblick
 if [[ ! -e "$config" ]]; then
     (umask 077
      python3 -c 'import secrets; print("PORTAL_SECRET=" + secrets.token_hex(48))' > "$config"
-     printf '%s\n' "SESSION_MINUTES=30" "COOKIE_SECURE=0" "OPEN_WEBUI_URL=http://10.10.10.10:8080/" >> "$config")
+     printf '%s\n' "SESSION_MINUTES=0" "COOKIE_SECURE=0" "OPEN_WEBUI_URL=http://10.10.10.10:8080/" >> "$config")
 fi
 chmod 0600 "$config"
 export LAB_DIR="$lab"

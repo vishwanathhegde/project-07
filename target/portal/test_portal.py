@@ -3,7 +3,7 @@ import runpy
 import sqlite3
 import tempfile
 import unittest
-from datetime import timedelta
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -128,14 +128,26 @@ class Portal(unittest.TestCase):
         self.assertEqual(self.client.get(API + "tickets/1").status_code, 401)
         self.assertEqual(self.login().status_code, 401)
 
+    def test_no_idle_expiry(self):
+        self.login()
+        cookie = self.client.get_cookie("werkblick", path="/support")
+        self.assertIsNone(cookie.expires)
+        with patch("time.time", return_value=time.time() + 86400 * 45):
+            self.assertEqual(self.client.get(API + "tickets").status_code, 200)
+        self.post("logout")
+        self.assertEqual(self.client.get(API + "tickets").status_code, 401)
+
     def test_submit_and_expire(self):
+        with patch.dict(os.environ, PORTAL_SECRET="test", PORTAL_DATABASE=str(self.path),
+                        SESSION_MINUTES="30"):
+            self.client = create_app().test_client()
         self.login()
         response = self.post("tickets", customer_id=2, subject="<test>", category="bug", body="test")
         self.assertEqual(response.status_code, 201)
         tid = response.json["id"]
         self.assertEqual(self.db.execute("SELECT customer_id FROM tickets WHERE id=?", (tid,)).fetchone(), (1,))
-        self.app.permanent_session_lifetime = timedelta(seconds=-1)
-        self.assertEqual(self.client.get(API + "tickets").status_code, 401)
+        with patch("time.time", return_value=time.time() + 1900):
+            self.assertEqual(self.client.get(API + "tickets").status_code, 401)
 
     def test_submission_queue_and_retries(self):
         for cid, name, email, company, plan in seed["CUSTOMERS"]:

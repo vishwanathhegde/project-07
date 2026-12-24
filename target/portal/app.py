@@ -7,19 +7,45 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, session
+from flask.sessions import SecureCookieSessionInterface
+from itsdangerous import BadSignature
 from werkzeug.security import check_password_hash, generate_password_hash
 
 CATEGORIES = ("account", "billing", "bug", "feature", "login", "shipping")
 DUMMY_HASH = generate_password_hash(secrets.token_hex())
 
 
+class BrowserSessionInterface(SecureCookieSessionInterface):
+    """Validate Flask's signed cookie without imposing a server-side idle limit."""
+
+    def open_session(self, app, request):
+        value = request.cookies.get(self.get_cookie_name(app))
+        if not value:
+            return self.session_class()
+        serializer = self.get_signing_serializer(app)
+        if serializer is None:
+            return None
+        try:
+            data = serializer.loads(value)
+        except BadSignature:
+            return self.session_class()
+        current = self.session_class(data)
+        if current.permanent:
+            # Replace an existing timed login with a browser-session cookie.
+            current.permanent = False
+        return current
+
+
 def create_app():
     app = Flask(__name__)
+    minutes = int(os.getenv("SESSION_MINUTES", "0"))
+    if minutes == 0:
+        app.session_interface = BrowserSessionInterface()
     app.config.update(
         DEBUG=False, SECRET_KEY=os.environ["PORTAL_SECRET"],
         DATABASE=os.getenv("PORTAL_DATABASE", "/opt/rag-lab/data/tickets.db"),
         WEBUI=os.getenv("OPEN_WEBUI_URL", "http://10.10.10.10:8080/"),
-        PERMANENT_SESSION_LIFETIME=timedelta(minutes=int(os.getenv("SESSION_MINUTES", "30"))),
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=minutes),
         SESSION_COOKIE_NAME="werkblick", SESSION_COOKIE_PATH="/support",
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE") == "1", MAX_CONTENT_LENGTH=32768,
@@ -137,7 +163,7 @@ def create_app():
                          (account["id"],))
             audit("login")
         session.clear()
-        session.permanent = True
+        session.permanent = minutes > 0
         session.update(account=account["id"], csrf=secrets.token_hex(32))
         return jsonify(ok=True)
 

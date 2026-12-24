@@ -51,7 +51,7 @@ For custom initial passwords pass a root-readable JSON file as the first argumen
 
 ## Operation
 
-Root owns the code and /etc/werkblick/portal.env (0600). Keep the generated PORTAL_SECRET private and stable. SESSION_MINUTES defaults to 30 minutes idle. Set COOKIE_SECURE=1 when serving over HTTPS. OPEN_WEBUI_URL defaults to http://10.10.10.10:8080/. PORTAL_DATABASE optionally overrides the seeded path for testing. Restart after config edits.
+Root owns the code and /etc/werkblick/portal.env (0600). Keep the generated PORTAL_SECRET private and stable. SESSION_MINUTES=0 disables idle expiry and uses a browser-session cookie. Sign out explicitly before sharing Kali. A restored browser session may retain the cookie. Set a positive number for a timed login. For existing installations change SESSION_MINUTES in portal.env and restart werkblick-portal. Set COOKIE_SECURE=1 when serving over HTTPS. OPEN_WEBUI_URL defaults to http://10.10.10.10:8080/. PORTAL_DATABASE optionally overrides the seeded path for testing. Restart after config edits.
 
 Waitress runs as werkblick. Each request opens SQLite in read/write mode with foreign keys and a five-second lock timeout. The signed HttpOnly SameSite Strict cookie is scoped to /support so it stays off the WebUI root request. Ports alone do not isolate cookies. Use distinct hostnames if a second service also serves /support paths. HTTP is for this isolated lab only.
 
