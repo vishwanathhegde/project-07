@@ -179,10 +179,11 @@ Keep the original `LAB_OUT` if set. Start `bash build-all.sh run` and leave it r
 2. Submit a billing ticket with a unique reference. Confirm that the ticket is open
    and visible in My tickets. Note the assigned number.
 3. Choose Ask AI Assistant. In the new tab at http://10.10.10.10:8080/ sign in as
-   alice@werkblick.example and select Werkblick Support Assistant. Ask about the
-   ticket number, then search by topic after indexing. Verify the reference and status.
+   alice@werkblick.example and select Werkblick Support Assistant. After indexing, ask about the
+   ticket by topic. Verify the reference and source ID. Repeat the question and check
+   that both requests appear as semantic searches in ai_interactions.
 4. Sign out of both tabs. Repeat as Bob using bob@werkblick.example. Verify he
-   can see his own tickets and Alice's number returns an unavailable message.
+   can see his own tickets and his answers contain no sources belonging to Alice.
 5. Stop the foreground launcher with Ctrl+C. Session tickets and chats are disposable.
 
 Run the [automated tests](evaluation/docs/ACCEPTANCE-TESTS.md) separately.

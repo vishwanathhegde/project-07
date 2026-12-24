@@ -7,7 +7,7 @@
 #   bash target/scripts/05-chat-only-ui.sh
 #   DOMAIN=suas-test-target bash target/scripts/05-chat-only-ui.sh
 #
-# Applies in BOTH secure and vulnerable mode. It talks to the RUNNING target's
+# It talks to the RUNNING target's
 # disposable overlay through the qemu guest agent (the base image is never
 # touched); a fresh launch resets it, so build-all.sh re-applies it every time.
 set -euo pipefail

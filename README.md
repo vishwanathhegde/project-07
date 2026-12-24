@@ -45,7 +45,8 @@ Open WebUI keeps its own session and chat history. Sign out of both tabs before 
 
 The assistant resolves the authenticated Open WebUI user ID to an active customer.
 It filters semantic matches by customer and verifies ownership and public content in SQLite.
-Exact ticket numbers work immediately. Search by topic becomes available after indexing.
+Every assistant question searches ChromaDB, including repeats and questions with ticket numbers.
+Wait for indexing before asking about new tickets. Use **My tickets** for exact lists and counts.
 
 ### RAG stack in the target
 

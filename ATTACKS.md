@@ -1,9 +1,6 @@
-# G07 RAG attack lab — the eight scenarios
+# Archived G07 lab scenarios
 
-This lab now ships an **intentionally vulnerable** Werkblick support assistant so
-students can actually carry out the eight attacks the assessment describes. The
-vulnerable version is the **default**; the hardened assistant is still one switch
-away for before/after comparison.
+The former scenario launcher, alternate assistant and answer cache have been removed. The historical instructions below no longer apply. See [current RAG workflow](target/rag/README.md).
 
 ## Secure vs. vulnerable
 

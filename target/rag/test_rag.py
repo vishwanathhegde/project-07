@@ -153,6 +153,17 @@ class Rag(unittest.TestCase):
         self.assertTrue(interactions)
         self.assertNotIn("refund", repr([tuple(r) for r in interactions]))
 
+    def test_every_question_queries_chroma(self):
+        self.drain()
+        questions = ["show my tickets", "ticket #1", "refund", "refund"]
+        with patch.object(self.store, "query", wraps=self.store.query) as query, \
+                patch("retrieval.ollama", return_value={"message": {"content": "Answer"}}) as chat:
+            for count, question in enumerate(questions, 1):
+                respond(self.db, "alice-id", question)
+                self.assertEqual(query.call_count, count)
+                self.assertEqual(query.call_args.kwargs["where"], {"customer_id": 1})
+                self.assertEqual(chat.call_count, count)
+
     def test_identity_conflict(self):
         with patch("provision.api", return_value=dict(id="alice-id", role="admin", email="test")):
             with self.assertRaises(SystemExit):

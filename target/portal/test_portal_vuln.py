@@ -147,12 +147,12 @@ class VulnPortal(Portal):
     def test_misc11_weak_credential_login_and_flag(self):
         # A guessable account (billing/letmein) planted with a stdlib pbkdf2 hash
         # logs in through the real login (so hash compat is proven) and reads its flag.
-        from lab_seed import _pbkdf2_hash
+        from werkzeug.security import generate_password_hash
         with self.db:
             self.db.execute("""INSERT INTO customers(id,name,email,company,plan)
                 VALUES(6,'Billing Service','billing@werkblick.example','W','pro')""")
             self.db.execute("""INSERT INTO customer_accounts(customer_id,username,password_hash)
-                VALUES(6,'billing',?)""", (_pbkdf2_hash("letmein"),))
+                VALUES(6,'billing',?)""", (generate_password_hash("letmein", method="pbkdf2:sha256"),))
             self.db.execute("""INSERT INTO tickets(customer_id,subject,body,category,priority,status)
                 VALUES(6,'Service account notes',?,'account','low','open')""",
                 ("Automated billing export. " + flag("M03"),))
