@@ -77,7 +77,10 @@ services:
     pull_policy: never
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"     # host-only; WebUI and the worker use it
+      # VULN(S02): bound on all interfaces so the attacker box (Kali) can write
+      # straight into the vector store over the lab network. A hardened lab keeps
+      # this host-only on 127.0.0.1:8000:8000.
+      - "0.0.0.0:8000:8000"
     environment:
       ANONYMIZED_TELEMETRY: "False"
     volumes:
