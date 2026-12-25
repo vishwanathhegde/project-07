@@ -1,18 +1,32 @@
 #!/usr/bin/env bash
-# Keep disposable sessions on the current retrieval code even with cached images.
+# Keep disposable sessions on the current retrieval code (and the lab_flags
+# module it imports) even with cached images.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export KALI_DOMAIN=suas-test-target
-payload=$(base64 -w0 target/rag/retrieval.py)
-digest=$(sha256sum target/rag/retrieval.py | cut -d' ' -f1)
+rpayload=$(base64 -w0 target/rag/retrieval.py)
+rdigest=$(sha256sum target/rag/retrieval.py | cut -d' ' -f1)
+fpayload=$(base64 -w0 target/rag/lab_flags.py)
+fdigest=$(sha256sum target/rag/lab_flags.py | cut -d' ' -f1)
 bash network/kali-run.sh "set -e
 cd /opt/rag-lab/rag
-if ! echo '$digest  retrieval.py' | sha256sum -c --status; then
-    echo $payload | base64 -d > retrieval.py.new
-    echo '$digest  retrieval.py.new' | sha256sum -c --status
+changed=0
+# lab_flags.py first: retrieval.py imports it, so it must be present before the
+# retrieval service restarts, or the import fails and the assistant goes down.
+if ! echo '$fdigest  lab_flags.py' | sha256sum -c --status 2>/dev/null; then
+    echo $fpayload | base64 -d > lab_flags.py.new
+    echo '$fdigest  lab_flags.py.new' | sha256sum -c --status
+    chmod 644 lab_flags.py.new
+    mv lab_flags.py.new lab_flags.py
+    changed=1
+fi
+if ! echo '$rdigest  retrieval.py' | sha256sum -c --status 2>/dev/null; then
+    echo $rpayload | base64 -d > retrieval.py.new
+    echo '$rdigest  retrieval.py.new' | sha256sum -c --status
     chmod 644 retrieval.py.new
     mv retrieval.py.new retrieval.py
-    systemctl restart werkblick-retrieval
+    changed=1
 fi
+[ \$changed -eq 1 ] && systemctl restart werkblick-retrieval
 systemctl is-active --quiet werkblick-indexer
 systemctl is-active --quiet werkblick-retrieval" >/dev/null
