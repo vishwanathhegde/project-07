@@ -7,7 +7,8 @@ python=$lab/venv/bin/python
 for service in werkblick-indexer werkblick-retrieval; do
     if systemctl is-active --quiet "$service"; then systemctl stop "$service"; fi
 done
-install -m 0644 "$src"/rag/{check_baseline,documents,index_worker,retrieval,bridge,pipe,provision,lab_flags}.py "$lab/rag/"
+install -m 0644 "$src"/rag/{check_baseline,documents,index_worker,retrieval,bridge,pipe,provision,fixes}.py "$lab/rag/"
+install -m 0644 "$src"/rag/fixes.tsv "$lab/rag/"
 install -m 0644 "$src"/rag/werkblick-*.service /etc/systemd/system/
 install -d -o werkblick -g werkblick -m 0700 "$lab/bridge"
 if [[ ! -s "$lab/bridge/key" ]]; then
@@ -19,7 +20,7 @@ fi
 systemctl daemon-reload
 # Chroma checks .env in the current directory. The private staging tree
 # is intentionally inaccessible to the service account.
-(cd "$lab/rag" && runuser -u werkblick -- "$python" index_worker.py sync)
+(cd "$lab/rag" && runuser -u werkblick -- "$python" index_worker.py sync --seed-fixes)
 systemctl enable --now werkblick-indexer werkblick-retrieval
 for _ in {1..30}; do
     [[ -S "$lab/bridge/support.sock" ]] && break

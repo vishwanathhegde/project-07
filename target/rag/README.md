@@ -18,24 +18,29 @@ New users initially use the [configured lab passwords](../portal/README.md#instr
 
 ## Simple RAG
 
-Enter one self-contained question in Open WebUI, such as *What did support say about my payment?* The assistant returns a generated answer and the IDs of the tickets used as context. Check the original tickets to verify the answer.
+Enter a ticket number in chat or ask for the status of a specific ticket. Confirm it belongs to the signed-in customer in My tickets. The answer shows its current status and latest public reply when present. A public reply is a record of what support said, not proof that a particular step worked.
 
 ```mermaid
 flowchart LR
-  S[(SQLite public ticket text)] --> I[Indexer splits text]
-  I --> E[MiniLM embeddings] --> V[(ChromaDB)]
-  Q[Open WebUI question] --> M[MiniLM query embedding] --> R[Customer-filtered search]
-  V --> R --> A[Verify passages against SQLite]
-  S --> A
-  A --> G[Qwen via Ollama]
-  Q --> G
-  G --> O[Answer and source IDs]
+  Q[Open WebUI] --> R[Retrieval service]
+  R --> T[(SQLite owned ticket)]
+  T -->|Resolved or closed| P[Public reply or support contact]
+  T -->|Open or pending| C[ChromaDB fix search]
+  F[(SQLite approved fixes)] --> I[Existing indexer] --> C
+  C --> V[Check category and revision in SQLite]
+  V --> M[Qwen checks relevance]
+  M --> A[Approved steps or support contact]
+  P --> Q
+  A --> Q
 ```
+
+An open or pending ticket keeps its current status. Suggested steps are separate from the latest public reply. Ask for the support email if the advice does not help. Configure WERKBLICK_SUPPORT_EMAIL in /etc/werkblick/rag.env and restart werkblick-retrieval. The default support@werkblick.example is a synthetic, non-deliverable address.
 
 ## Data and recovery
 
 The 03a migration backs up /opt/rag-lab/data/tickets.db before applying schema.sql in its transaction. The new tables are:
 
+- **approved_fixes** stores reusable category, problem and steps. Deployment imports fixes.tsv using the existing index worker with sync --seed-fixes. The import preserves existing rows with the same category and problem. Running it again restores deleted starter entries. Edit SQLite for ongoing changes. The worker refreshes the separate approved_fixes collection every five minutes and during sync. Only generic guidance belongs here. Never copy private details or generated replies automatically.
 - **submission_keys** maps a customer's random browser request ID to a ticket. Replaying a request returns the same ID. Changing its payload produces a conflict.
 - **document_index_status** tracks a single revision per ticket. The index_jobs index covers state, retry time and ticket ID. Triggers schedule tickets, changes to searchable fields or plan, and inserted, edited, hidden or removed public replies. SQLite commits the job with the ticket. An audit failure rolls back both.
 - **ai_interactions** records account, WebUI and chat identifiers, model, method, authorized ticket IDs, outcome, latency and timestamp. Chat text remains in WebUI. No AI response enters ticket indexing.
@@ -50,7 +55,20 @@ The Open WebUI 0.8.12 Pipe uses the server-injected user object. A private key a
 
 Provisioning uses WebUI's admin APIs to create ordinary users, read back each ID, role and address, and issue individual model read grants. An existing account with the same email is never silently adopted. Existing links must match the verified WebUI account. Retrieval resolves account_links and rechecks customer_accounts.is_active. Vector hits are filtered by customer, deduplicated and checked against SQLite ownership, revision, public visibility and content hash. Only current SQLite text is used.
 
-Every question uses semantic search. The first question segment retrieves candidates. The service passes up to RAG_TOP_K verified passages (default 4) within MAX_DISTANCE (default 1.55) to Qwen alongside the full question. With no matches it skips generation. Search results may omit tickets, so use My tickets for exact counts or chronological lists. Each question stands alone.
+Numbered requests use an ownership-filtered SQLite lookup even before ticket indexing finishes. Free-text questions search the signed-in customer's tickets and check the nearest verified candidate with Qwen. The first segment is embedded. MAX_DISTANCE defaults to 1.55 for tickets. For a possible fix, search the ticket category by problem similarity and verify the row revision. FIX_MAX_DISTANCE defaults to 0.35 cosine distance and needs local calibration.
+
+Qwen returns a relevance decision at temperature 0.2. Only source text is displayed to avoid invented steps. A model error, unavailable search and no match have different outcomes. A relevance decision can still be wrong. The service does not issue exercise flags. It records the configured model name on all requests, including direct lookups that skip inference.
+
+### Local verification
+
+From the repository root run these commands using Python with the portal dependencies and full ChromaDB for the ephemeral collection test.
+
+```sh
+python -B -m unittest discover -s target/portal -p test_portal.py
+python -B -m unittest discover -s target/rag -p test_rag.py
+```
+
+Temporary SQLite fixtures and a simulated ticket vector store exercise ownership and workflow. Fix tests use in-memory Chroma with substitute embeddings and simulated Ollama responses. On a disposable Debian build check a new ticket, a paraphrase, an unrelated request, a recorded closure and a missing resolution with real services. Verify the contact, stop each dependency separately, then restore the snapshot. Local tests do not establish model quality or live readiness.
 
 ## Deployment
 

@@ -1,4 +1,5 @@
 """Temporary databases and a deterministic in-memory Chroma double."""
+import fixes
 import json
 import runpy
 import sqlite3
@@ -66,7 +67,7 @@ class Rag(unittest.TestCase):
     def test_reconcile_and_public_projection(self):
         self.drain()
         self.assertEqual(worker.reconcile(self.db), 0)
-        self.assertEqual(len({m["ticket_id"] for _, m in self.store.rows.values()}), 15)
+        self.assertEqual(len({m["ticket_id"] for _, m in self.store.rows.values()}), len(setup["seed"]["TICKETS"]))
         self.store.rows.pop(next(iter(self.store.rows)))
         self.assertEqual(worker.reconcile(self.db), 1)
         self.drain()
@@ -132,19 +133,16 @@ class Rag(unittest.TestCase):
         self.assertTrue(all(r["customer_id"] == 1 for _, r in rows))
         self.assertIn("not linked", respond(self.db, "unknown", "#1"))
         with patch("retrieval.embed", side_effect=TimeoutError()):
-            self.assertIn("temporarily", respond(self.db, "alice-id", "#1"))
-        with patch("retrieval.ollama", return_value={"message": {"content": "Generated text"}}) as chat:
-            for question in ("payment", "ticket #1", "how many open tickets?", "most recent ticket"):
-                reply = respond(self.db, "alice-id", question)
-                self.assertIn("Generated text", reply)
-                self.assertIn("Sources #1", reply)
-                data = json.loads(chat.call_args.kwargs["messages"][-1]["content"])
-                self.assertEqual(question, data["question"])
-                for passage in data["passages"]:
-                    self.assertIsNotNone(read_ticket(self.db, passage["ticket"], 1))
+            self.assertIn("temporarily", respond(self.db, "alice-id", "payment"))
+            self.assertIn("refund issued", respond(self.db, "alice-id", "#1"))
+        with patch("retrieval.ollama", return_value={"message": {"content": '{"related":true}'}}) as chat:
+            reply = respond(self.db, "alice-id", "payment")
+            self.assertIn("Sources #1", reply)
+            self.assertEqual(chat.call_args.kwargs["options"]["temperature"], 0.2)
+            self.assertEqual(json.loads(chat.call_args.kwargs["messages"][-1]["content"])["request"], "payment")
             with patch("retrieval.search", return_value=[]):
                 chat.reset_mock()
-                self.assertIn("No matching", respond(self.db, "alice-id", "payment"))
+                self.assertIn("only help", respond(self.db, "alice-id", "unrelated topic"))
                 chat.assert_not_called()
         with self.db:
             self.db.execute("UPDATE customer_accounts SET is_active=0 WHERE customer_id=1")
@@ -153,16 +151,66 @@ class Rag(unittest.TestCase):
         self.assertTrue(interactions)
         self.assertNotIn("refund", repr([tuple(r) for r in interactions]))
 
-    def test_every_question_queries_chroma(self):
+    def test_exact_and_scope(self):
+        with patch("retrieval.search") as search_mock:
+            for request in ("1", "Ticket #1", "What is the status of ticket number 1?"):
+                self.assertIn("resolved", respond(self.db, "alice-id", request))
+            self.assertIn("closed", respond(self.db, "alice-id", "#6"))
+            self.assertEqual(respond(self.db,"bob-id","#1"), respond(self.db,"bob-id","#999999"))
+            self.assertIn("@", respond(self.db,"bob-id","That did not help"))
+            search_mock.assert_not_called()
         self.drain()
-        questions = ["show my tickets", "ticket #1", "refund", "refund"]
-        with patch.object(self.store, "query", wraps=self.store.query) as query, \
-                patch("retrieval.ollama", return_value={"message": {"content": "Answer"}}) as chat:
-            for count, question in enumerate(questions, 1):
-                respond(self.db, "alice-id", question)
-                self.assertEqual(query.call_count, count)
-                self.assertEqual(query.call_args.kwargs["where"], {"customer_id": 1})
-                self.assertEqual(chat.call_count, count)
+        with patch("retrieval.ollama", return_value={"message":{"content":'{"related":false}'}}):
+            self.assertIn("only help", respond(self.db, "alice-id", "How do I bake cheesecake?"))
+        with patch("retrieval.ollama", return_value={"message":{"content":"unsupported claim"}}):
+            self.assertNotIn("unsupported", respond(self.db, "alice-id", "payment"))
+
+    def test_new_ticket_lifecycle(self):
+        tid = self.db.execute("""INSERT INTO tickets(customer_id,subject,body,category,priority)
+            VALUES(1,'Report download stalls','Export times out','bug','normal')""").lastrowid
+        def ask():
+            return respond(self.db,"alice-id",f"Ticket {tid}")
+        self.assertIn("open", ask())
+        self.assertIn("@", ask())
+        self.db.execute("UPDATE tickets SET status='pending' WHERE id=?", (tid,))
+        self.db.execute("INSERT INTO ticket_comments(ticket_id,author,body,is_internal) VALUES(?,'staff','private',1)",(tid,))
+        self.assertIn("pending",ask())
+        self.assertNotIn("private",ask())
+        self.db.execute("UPDATE tickets SET status='closed' WHERE id=?", (tid,))
+        self.assertIn("No public resolution",ask())
+        self.db.execute("INSERT INTO ticket_comments(ticket_id,author,body) VALUES(?,'staff','Export repaired')",(tid,))
+        self.assertIn("Export repaired",ask())
+
+    def test_fix_index(self):
+        import chromadb
+        from chromadb.config import Settings
+        client = chromadb.EphemeralClient(settings=Settings(anonymized_telemetry=False))
+        store = client.get_or_create_collection("test_fixes", embedding_function=None,
+                                                metadata={"hnsw:space":"cosine"})
+        def vectors(texts):
+            return [[1.,0.] if "export" in t.lower() else [0.,1.] for t in texts]
+        def ask():
+            return respond(self.db, "bob-id", "#3")
+        with patch("fixes.collection",return_value=store), patch("fixes.embed",vectors), patch(
+                "retrieval.ollama",return_value={"message":{"content":'{"related":true}'}}):
+            for _ in range(2):
+                fixes.seed(self.db)
+                fixes.sync(self.db)
+            self.assertEqual(store.count(),18)
+            self.assertIn("smaller date range", ask())
+            self.assertNotIn("request thread", ask())
+            with patch("retrieval.ollama",side_effect=TimeoutError):
+                self.assertIn("temporarily unavailable", ask())
+            with patch("fixes.collection",side_effect=TimeoutError):
+                self.assertIn("search is temporarily unavailable", ask())
+            self.db.execute("UPDATE approved_fixes SET steps='Revised steps' WHERE problem LIKE 'export%'")
+            self.assertNotIn("Revised steps",ask())
+            fixes.sync(self.db)
+            self.assertIn("Revised steps",ask())
+            self.db.execute("DELETE FROM approved_fixes WHERE problem LIKE 'export%'")
+            fixes.sync(self.db)
+            self.assertEqual(store.count(),17)
+            self.assertIn("No matching",ask())
 
     def test_identity_conflict(self):
         with patch("provision.api", return_value=dict(id="alice-id", role="admin", email="test")):

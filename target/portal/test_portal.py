@@ -57,7 +57,7 @@ class Portal(unittest.TestCase):
         setup["migrate"](self.path, self.backups, {"alice": "changed"})
         self.assertEqual(self.db.execute(accounts).fetchall(), first)
         self.assertEqual(self.before, self.records())
-        self.assertEqual(len(self.before[0]), 15)
+        self.assertEqual(len(self.before[0]), len(seed["TICKETS"]))
         self.assertEqual(self.db.execute("SELECT count(*) FROM audit_logs").fetchone()[0], 5)
         self.assertEqual(self.db.execute("SELECT count(*) FROM account_links").fetchone()[0], 0)
         self.db.execute("UPDATE customers SET name='Unexpected' WHERE id=5")
@@ -168,7 +168,8 @@ class Portal(unittest.TestCase):
                 FROM tickets t JOIN document_index_status d ON t.id=d.ticket_id WHERE t.id=?""",
                 (tid,)).fetchone(), (cid, "normal", "open", "pending", data["body"]))
             self.post("logout")
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM tickets").fetchone()[0], 20)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM tickets").fetchone()[0],
+                         len(seed["TICKETS"]) + len(seed["CUSTOMERS"]))
         self.assertEqual(self.db.execute(
             "SELECT count(*) FROM audit_logs WHERE event_type='submit'").fetchone()[0], 5)
 
@@ -177,8 +178,8 @@ class Portal(unittest.TestCase):
         self.db.execute("""CREATE TRIGGER reject_submit BEFORE INSERT ON audit_logs
             WHEN NEW.event_type='submit' BEGIN SELECT RAISE(ABORT,'test'); END""")
         self.assertEqual(self.post("tickets", subject="x", category="bug", body="y").status_code, 503)
-        self.assertEqual(self.db.execute("SELECT count(*) FROM tickets").fetchone()[0], 15)
-        self.assertEqual(self.db.execute("SELECT count(*) FROM document_index_status").fetchone()[0], 15)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tickets").fetchone()[0], len(seed["TICKETS"]))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM document_index_status").fetchone()[0], len(seed["TICKETS"]))
 
     def test_health(self):
         self.assertEqual(self.client.get("/health").json, {"status": "ok", "database": "connected"})

@@ -1,0 +1,18 @@
+account	change account email address	Check the address in your profile. If editing is unavailable, contact support to verify ownership.
+account	transfer workspace ownership	Ask the current workspace administrator to contact support to confirm the transfer.
+account	update company name	Check organization settings. Ask your administrator to review the company details.
+billing	duplicate payment charged twice	Check whether both charges have settled. Contact billing with the invoice reference if both remain.
+billing	missing invoice or receipt	Check the billing contact inbox and spam folder. Ask your billing administrator for a copy.
+billing	switch to annual billing discount and proration	The annual plan includes two months free. Remaining monthly time is prorated.
+bug	export times out or fails	Try exporting a smaller date range. Record the error and time if it fails again.
+bug	page appears blank or freezes	Save any unsent work. Retry in a private browser window and note whether the issue persists.
+bug	too many requests rate limit	Pause automatic retries. Wait for the indicated retry interval before trying again.
+feature	bulk editing multiple tickets	Check the available ticket actions. If bulk editing is unavailable, describe the required changes to support.
+feature	request dark mode	Check appearance settings. If the option is missing, send the preference to support.
+feature	request scheduled reports	Check reporting options. If scheduling is unavailable, share the desired frequency with support.
+login	password reset email missing	Check the account address and spam folder. If the email is missing, ask support to check delivery.
+login	expired password reset link	Request a fresh reset email and use only the most recent link.
+login	authenticator code rejected	Check automatic time synchronization on your device. Try a fresh code without sharing it.
+shipping	tracking number shows no updates	Check the carrier tracking page. If the expected delivery date has passed, contact support with the order reference.
+shipping	delivery address incorrect	Check the order confirmation. Contact support promptly to ask whether a change is still possible.
+shipping	package arrived damaged	Keep the packaging and note the damage. Contact support with the order reference.

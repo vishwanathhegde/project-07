@@ -1,3 +1,11 @@
+CREATE TABLE IF NOT EXISTS approved_fixes (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    problem TEXT NOT NULL,
+    steps TEXT NOT NULL,
+    UNIQUE(category, problem)
+);
+
 CREATE TABLE IF NOT EXISTS document_index_status (
  ticket_id INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
  document_id TEXT NOT NULL UNIQUE,

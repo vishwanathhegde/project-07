@@ -1,6 +1,6 @@
 """Single writer. CLI operations only schedule work unless running sync or serve."""
 import argparse
-import fcntl
+import fixes
 import os
 import signal
 import time
@@ -99,9 +99,14 @@ def retry(db):
 
 
 def main():
+    import fcntl  # Debian worker lock, unnecessary for isolated projection tests
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["serve", "sync", "status", "reconcile", "retry-failed"])
-    cmd = parser.parse_args().command
+    parser.add_argument("--seed-fixes", action="store_true")
+    args = parser.parse_args()
+    cmd = args.command
+    if args.seed_fixes and cmd != "sync":
+        parser.error("--seed-fixes requires sync")
     with closing(connect()) as db:
         if cmd == "status":
             for row in db.execute("""SELECT ticket_id,status,revision,attempts,last_error,next_retry_at
@@ -118,6 +123,9 @@ def main():
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             recover(db)
             if cmd == "sync":
+                if args.seed_fixes:
+                    fixes.seed(db)
+                fixes.sync(db)
                 retry(db)
                 reconcile(db)
                 while process(db):
@@ -136,6 +144,7 @@ def main():
                 if time.monotonic() >= check_at:
                     try:
                         reconcile(db)
+                        fixes.sync(db)
                     except Exception:
                         collection.cache_clear()
                         with db:

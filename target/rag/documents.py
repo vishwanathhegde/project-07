@@ -42,13 +42,14 @@ def embed(texts):
     return vectors
 
 
-@lru_cache(maxsize=1)
-def collection():
+@lru_cache(maxsize=2)
+def collection(name=COLLECTION):
     import chromadb
     from chromadb.config import Settings
     client = chromadb.HttpClient(host="127.0.0.1", port=int(os.getenv("CHROMA_PORT", "8000")),
                                  settings=Settings(anonymized_telemetry=False))
-    return client.get_or_create_collection(COLLECTION, embedding_function=None)
+    options = {} if name == COLLECTION else {"metadata": {"hnsw:space": "cosine"}}
+    return client.get_or_create_collection(name, embedding_function=None, **options)
 
 
 def read_ticket(db, tid, customer):
