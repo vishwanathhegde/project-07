@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Keep disposable sessions on the current retrieval code (and the lab_flags
-# module it imports) even with cached images.
+# Refresh cached retrieval, fix validation and remaining portal flags.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export KALI_DOMAIN=suas-test-target
@@ -8,16 +7,23 @@ rpayload=$(base64 -w0 target/rag/retrieval.py)
 rdigest=$(sha256sum target/rag/retrieval.py | cut -d' ' -f1)
 fpayload=$(base64 -w0 target/rag/lab_flags.py)
 fdigest=$(sha256sum target/rag/lab_flags.py | cut -d' ' -f1)
+xpayload=$(base64 -w0 target/rag/fixes.py)
+xdigest=$(sha256sum target/rag/fixes.py | cut -d' ' -f1)
 bash network/kali-run.sh "set -e
 cd /opt/rag-lab/rag
 changed=0
-# lab_flags.py first: retrieval.py imports it, so it must be present before the
-# retrieval service restarts, or the import fails and the assistant goes down.
 if ! echo '$fdigest  lab_flags.py' | sha256sum -c --status 2>/dev/null; then
     echo $fpayload | base64 -d > lab_flags.py.new
     echo '$fdigest  lab_flags.py.new' | sha256sum -c --status
     chmod 644 lab_flags.py.new
     mv lab_flags.py.new lab_flags.py
+    changed=1
+fi
+if ! echo '$xdigest  fixes.py' | sha256sum -c --status 2>/dev/null; then
+    echo $xpayload | base64 -d > fixes.py.new
+    echo '$xdigest  fixes.py.new' | sha256sum -c --status
+    chmod 644 fixes.py.new
+    mv fixes.py.new fixes.py
     changed=1
 fi
 if ! echo '$rdigest  retrieval.py' | sha256sum -c --status 2>/dev/null; then

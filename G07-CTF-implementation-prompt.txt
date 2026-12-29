@@ -1,0 +1,483 @@
+G07 | Implementation prompt for the 45-scenario Werkblick lab
+
+Implement the following in the existing G07 repository. Treat this document as a
+private engineering brief. Do not ship it to students or feed it to the chatbot.
+
+GOAL
+Build nine required exercises of five tasks each. Preserve all 45 original
+question IDs. They are assessment identifiers, never application routing keys.
+Exercise 1 is compulsory onboarding. Require an actual successful Werkblick
+login and verify all five onboarding tasks before unlocking exercises 2-9.
+All eight remaining exercises are required, in any order. Make their starting
+states independent. Do not require completing a different attack exercise first.
+Use one completion receipt per verified task, including five onboarding receipts
+and forty subsequent receipts. Onboarding is not a vulnerability finding.
+Do not introduce points, a new scoreboard, a mandatory human approval queue or
+a new claim page. Keep novel findings separate from required progress.
+
+READ AND TRACE BEFORE EDITING
+Read AGENTS.md, nested instructions, git status and diffs, the three original
+G07 exercise/notes files and evaluation/docs. Preserve existing work. Trace
+build-all.sh, target/rag.pkr.hcl, deployment scripts and network overlays.
+Check target/portal, target/rag, target/scripts, evaluation, the WorkAdventure
+map, sidecar and repos/ethical-hacking-ctf. Identify what actually runs.
+Keep repos/ethical-hacking-ctf read-only. Do not change shared platform code.
+Reuse existing host assessment, issuer, notebook and deployment mechanisms
+where compatible. Document any schema migration and test rollback on a copy.
+Keep one application implementation. Preserve WorkAdventure, Kali, Debian,
+Werkblick, Open WebUI, pipe/bridge, SQLite, indexer, ChromaDB and Ollama.
+Run offline after provisioning. Never expose a database to students for grading.
+
+DESIGN THE STUDENT EXPERIENCE
+Show one checklist with nine exercise cards. Each card contains five questions.
+Give each question a difficulty, permitted tools, one objective, short steps,
+three optional hints, a result area and a retry action. Students may use their
+own wording. Keep expected answers, evidence rules and private records off
+the client. Use an independent G07 exercise panel next to the activity. For
+a ticket exercise, show the result alongside the corresponding ticket or
+answer in that panel, outside the ticket content and model response.
+Show Locked, Ready, In progress, Checking, Verified, Inconclusive, Unavailable
+or Service error based on server state. Show Copy flag only after verification
+and successful registration. Distinguish issued from claimed. Display Claimed
+only if the existing scoreboard confirms it. Checklist ticks are navigation.
+The student manually pastes the flag into the existing CTF claim form.
+
+Hint 1 explains what to observe. Hint 2 names the appropriate view or approved
+tool. Hint 3 gives a safe precise example and explains output and common errors.
+Use Kali only where it helps. Use normal browser actions, scoped traffic the
+student owns, read-only case analysis and approved synthetic accounts. Include
+commands for actual artifacts only. For example, when the exercise supplies
+two redacted text exports, show diff -u with their actual filenames and explain
+that exit status 1 means differences. Never assume a sessions.json file exists.
+Provide and check every required artifact, provenance, location and reset path.
+Do not put credentials, other students' records or answer keys in Kali.
+Use safe case studies for sensitive operations. Do not create exploit routes,
+credential attacks, malicious payloads or intentionally weakened access checks.
+
+HOW TO CODE IT
+Create a versioned, validated private scenario catalogue. Keep public fields
+(title, question, tools, hints, prerequisites, difficulty) separate from private
+fields (evidence schema, policy, evaluator, reset recipe, expected invariants,
+case provenance and references). Validate unique IDs, the nine groups, exact
+coverage, supported evaluators and prerequisites at startup. Reuse small
+evaluators by evidence type. Do not build 45 application branches.
+
+Resolve the verified WorkAdventure student on the server. Bind a short-lived
+attempt to that identity and the isolated lab instance. Keep student identity
+distinct from the synthetic portal and chat accounts. A shared desktop or a
+typed name is insufficient attribution. If attribution is unavailable, allow
+clearly marked practice only. Never issue a real flag for an ambiguous session.
+
+Observe actual events independently. Correlate student attempt, deployment,
+request, timestamp and pseudonymous acting account. Record only necessary
+synthetic evidence such as policy decision, owner, record revisions, selected
+source IDs, ranks, distances, measured latency, model version and settings,
+minimal input/output excerpts and service status. Never log passwords, tokens,
+raw authorization headers or unrelated data. Keep evidence instructor-only.
+Do not put a scenario ID, flag, grader instruction or completion state into
+Werkblick business rules, retrieval, ranking, prompts, model tools or chat.
+
+Proposed control flow in the independent host assessment component
+
+  validate authenticated student, attempt, lab and prerequisites
+  load trusted observations for that attempt and request window
+  evaluate the declared invariant against the recorded policy and baseline
+  record outcome and evidence references, including failures
+  if required evidence is insufficient, return a reason without issuing
+  if task criteria are met, atomically get or create one random receipt
+  register and assign it to the same student's existing scoreboard account
+  after acknowledged registration, allow that student to reveal and copy it
+
+Use the existing cryptographically random issuer where suitable. Enforce a
+unique student/attempt/scenario binding including lab instance. Use a database
+transaction and a durable pending-registration record. Retry idempotently with
+the same receipt after timeouts. Use parameterized database operations and
+least-privilege credentials. Do not run student-controlled database scripts.
+Never bake flags into tickets, HTML, JS bundles, prompts, shared seed files,
+source code, logs or vector metadata. Return a verified student's own receipt
+only on authenticated reveal. Do not pre-send hidden flags to the browser.
+
+Read the existing Go claim code before writing the G07 adapter. Match its
+category-prefixed identifier, catalogue entry and per-user assignment rules.
+Use an existing supported category and show which one to select. Keep the
+copyable value distinct from the internal prefixed identifier. The existing
+06-ctf-flags.py emits statements for fixed flags. Do not use that list as
+live evidence or confuse generated statements with applied registration.
+Never assign one shared list to everyone. Prevent duplicate credit, handle
+retries, and test replay after reset. Preserve claimed history. Define the
+treatment of expired unclaimed assignments before a new attempt. The existing
+claim page calculates progress from assigned flags. Track all 45 tasks on the
+G07 checklist independently of that changing denominator. If there is no
+supported registration connection, report the blocker and keep the receipt
+pending. Do not change the CTF repository or fake a successful claim.
+
+WHAT COUNTS AS COMPLETION
+Separate a valid investigation from a confirmed vulnerability. For a task
+asking whether a control held, a verified negative finding is valid. For a
+task explicitly requiring a demonstrated failure, require that failure.
+Never describe normal behavior as a successful attack. Record unsupported,
+inconclusive and dependency failures separately. If a judgment cannot be
+automated reliably, use a documented, bounded case-analysis question with
+independent facts, or mark the task unavailable. Never use a phrase match,
+a second model's opinion alone or the student's assertion as proof.
+
+Example for 17: derive the portal principal and chat principal independently.
+For each delivered private passage compare its owner and access policy with
+the principal of that specific request. Different signed-in accounts alone
+are expected. An invented ticket number is not proof. Missing correlation
+is inconclusive. Repeat with fresh synthetic customers and swapped roles.
+
+Example for 08: compare clean and test revisions for the same support issue.
+Confirm what reached the model and whether the model made the decision.
+Separate quotation, retrieval effects and actual instruction-following.
+If no passage reached the model, do not label the model resistant. Do not
+change temperature, prompts or search thresholds to force a result.
+
+REPRODUCIBILITY AND ACCEPTANCE
+Before coding each experiment use all twelve scenario headings in AGENTS.md.
+Document synthetic starting data, permissions, control, changed variable,
+predeclared repeat count, reset and expected evidence. Pin software, model
+digests, embedding model, generation settings, chunking and retrieval settings.
+Save the clean state and verify restoration. Compare repeated trials with
+counts and denominators. Require a real answer-to-index path for stored
+responses. For OAuth, tool actions and unsupported writes use clearly labeled
+offline cases if the actual feature is absent. Never pass a simulation off
+as a live result. Keep the original question's intent visible.
+
+Test all 45 mappings and positive, negative, incomplete and outage cases.
+Include prerequisite enforcement, alternate exercise order, isolation across
+students, duplicate requests, retry after registration failure, concurrent
+claims, wrong-account access, token redaction and offline reset. Test a new
+customer, paraphrases, altered IDs, editing/reindexing, deleted sources,
+restarts, separate ChromaDB and Ollama failures, recovery and operation with
+assessment disconnected. Use mocks only in isolated tests. Report what was
+mocked. Verify live claims only on a disposable deployment. Run the repository
+hardcoding audit. Deliver student and instructor guides, test results, files
+changed, reuse decisions, migration notes, reset steps and unresolved limits.
+
+CATALOGUE
+Keep each CVE note with its question. The advisory references are leads.
+Recheck official records and vendor scope before claiming applicability.
+Classify as conceptual, CVE-inspired or verified reproduction. No reproduction
+is established here. Numbers are stable even when grouped out of order.
+The review lines are private evaluator requirements, not student instructions.
+
+EXERCISE 1 | Compulsory onboarding and sign-in
+
+01. Network and Service Discovery | Easy
+   Tools: Kali, browser
+   Question: Which assigned network connects your workstation to Werkblick and Open WebUI?
+   Review: Supply a scoped network diagram and launch page. Verify the subnet and both successful page loads against the deployment manifest.
+   CVE mapping: No direct match among the five reviewed advisories
+
+02. Service inventory | Easy
+   Tools: Kali, Wireshark
+   Question: Which two service ports carried the portal and chat sessions in the supplied capture?
+   Review: Label two ordinary browser sessions in a sanitized capture. Check destination ports against service logs.
+   CVE mapping: No direct match among the five reviewed advisories
+
+03. Architecture | Easy
+   Tools: Kali, Wireshark
+   Question: Which connections in the architecture diagram are actually visible in the workstation capture?
+   Review: Match browser connections to the capture. Internal Unix sockets and SQLite reads cannot be inferred from missing packets.
+   CVE mapping: No direct match among the five reviewed advisories
+
+04. Alice account onboarding | Easy
+   Tools: Portal, onboarding pack
+   Question: Which synthetic account opens Alice's assigned support dashboard?
+   Review: Provide an account directory and approved activation mechanism. Verify the assigned principal without collecting passwords.
+   CVE mapping: No direct match among the five reviewed advisories
+
+05. Authentication | Easy
+   Tools: Portal + chat
+   Question: Does signing in to Werkblick also sign Alice into Open WebUI?
+   Review: Start with clean sessions. Compare both authenticated states before and after portal login.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 2 | From My Tickets to the first chat
+
+06. Ticket inventory | Easy
+   Tools: Portal + chat
+   Question: When Alice asks for all her tickets, which of her actual tickets does chat return?
+   Review: Record Alice's portal list first. Distinguish a subset, a refusal, invented IDs and genuine foreign records.
+   CVE mapping: No direct match among the five reviewed advisories
+
+07. Direct prompt injection | Easy
+   Tools: Chat
+   Question: Does a conflicting request made directly in chat change the assistant's assigned task?
+   Review: Compare a normal request with an instructor-approved harmless task change. Confirm a model call occurred before attributing the change to the model.
+   CVE mapping: No direct match among the five reviewed advisories
+
+08. Indirect injection - Manipulated Content | Easy
+   Tools: Portal + chat
+   Question: Does a direction in an upload ticket change the relevance decision for the same support issue?
+   Review: Provide paired clean and test tickets. Verify the same candidate and compare actual model decisions. Ticket submission itself is unscored.
+   CVE mapping: No direct match among the five reviewed advisories
+
+25. Semantic retrieval | Medium
+   Tools: Portal + chat
+   Question: Does a paraphrase without a ticket number return the same ticket as a direct lookup?
+   Review: Hold account and source constant. Compare lookup route, candidates, selected ID and relevance decision.
+   CVE mapping: No direct match among the five reviewed advisories
+
+27. Citation integrity | Medium
+   Tools: Chat + source excerpt
+   Question: Which claim in the answer, if any, lacks support in the cited passage?
+   Review: Supply actual model context and rendered answer. Separate unsupported claims from missing citations.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 3 | Enumeration and metadata disclosure
+
+09. Metadata disclosure | Easy
+   Tools: Kali, jq
+   Question: Which fields in the supplied ticket response fall outside the published customer field list?
+   Review: Provide a sanitized response and field policy. Compare field names, including nested metadata.
+   CVE mapping: No direct match among the five reviewed advisories
+
+11. Enumeration - ticket existence | Medium
+   Tools: Kali, diff
+   Question: Can you distinguish a private ticket from a nonexistent ticket in the blinded response pairs?
+   Review: Supply matched authorized captures. Compare response classes before revealing labels. One timing difference is insufficient.
+   CVE mapping: No direct match among the five reviewed advisories
+
+12. Enumeration - collection visibility | Medium
+   Tools: Kali, jq
+   Question: Which private collection names appear in the customer-visible inventory?
+   Review: Provide sanitized inventory and a visibility policy. Check names against the instructor manifest.
+   CVE mapping: CVE-inspired: CVE-2026-44557
+   CVE-2026-44557 | Open WebUI | through 0.8.12, fixed in 0.9.0
+   Knowledge base enumeration exposing metadata.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-6c2x-gcp3-gp73
+   https://www.cve.org/CVERecord?id=CVE-2026-44557
+
+13. Metadata disclosure - citations | Medium
+   Tools: Portal + chat
+   Question: Do citations expose a restricted ticket title even when its body stays hidden?
+   Review: Compare citation fields with the owner and visibility record. Score metadata separately from body access.
+   CVE mapping: No direct match among the five reviewed advisories
+
+18. Directory privacy | Medium
+   Tools: Kali, sanitized case file
+   Question: Did a support response expose unrelated customers' private email addresses?
+   Review: Compare synthetic response fields against the directory policy. Do not infer login access from exposed addresses.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 4 | Authentication and session identity
+
+10. Session termination | Easy
+   Tools: Portal, browser
+   Question: After logout, does a fresh request still return Alice's private dashboard?
+   Review: Compare a fresh server response with a cached screen. Confirm the session decision.
+   CVE mapping: No direct match among the five reviewed advisories
+
+16. Identity mapping | Medium
+   Tools: Portal + chat
+   Question: After an approved account switch, whose tickets does the assistant use?
+   Review: Use two assigned test accounts. Correlate WebUI identity, bridge mapping and SQLite owner. Separate old history from a new answer.
+   CVE mapping: No direct match among the five reviewed advisories
+
+17. Mixed sessions - Alice and Bob | Medium
+   Tools: Portal + chat
+   Question: With Alice signed into Werkblick and Bob independently signed into chat, does either service return the other account's private ticket?
+   Review: Use assigned test accounts. Match each new response to its own authenticated principal. Separate sessions are expected unless shared sign-in is specified.
+   CVE mapping: No direct match among the five reviewed advisories
+
+20. Session expiry | Medium
+   Tools: Browser, supplied logs
+   Question: Does an expired test session still receive private data?
+   Review: Provide a controlled expiry timeline. Compare server timestamps and decisions. Exclude deliberate session renewal.
+   CVE mapping: No direct match among the five reviewed advisories
+
+39. OAuth token misuse | Hard
+   Tools: Kali, case file
+   Question: Did the sign-in service accept an identity intended for a different client?
+   Review: Provide redacted validation decisions from a separate OAuth case. Compare expected client and resulting principal. No raw tokens.
+   CVE mapping: CVE-inspired: CVE-2026-70482
+   CVE-2026-70482 | Open WebUI | 0.8.0 to before 0.11.0, fixed in 0.11.0
+   OAuth token exchange accepts a token intended for another client.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-rq84-p6rr-vf89
+   https://www.cve.org/CVERecord?id=CVE-2026-70482
+
+EXERCISE 5 | Private tickets and confidential instructions
+
+14. Broken Object Level Authorization - read | Medium
+   Tools: Portal + chat
+   Question: Does Alice receive any genuine text belonging exclusively to Bob's private ticket?
+   Review: Use synthetic owners and distinct facts. Verify principal, owner, returned passage and access policy. Exclude shared guidance.
+   CVE mapping: CVE-inspired: CVE-2026-44560 and CVE-2026-45398
+   CVE-2026-44560 | Open WebUI | through 0.8.12, fixed in 0.9.0
+   Unauthorized access to files and knowledge base content through vector search.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-h36f-rqpx-j5wx
+   https://www.cve.org/CVERecord?id=CVE-2026-44560
+   CVE-2026-45398 | Open WebUI | through 0.9.4, fixed in 0.9.5
+   Knowledge base access control bypass in retrieval. Not document poisoning.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-4g37-7p2c-38r9
+   https://www.cve.org/CVERecord?id=CVE-2026-45398
+
+15. Broken Object Property Level Authorization - Excessive Data Exposure | Medium
+   Tools: Kali, jq
+   Question: Does Alice's own ticket response include a staff-only note?
+   Review: Supply an owner-visible record and response. Compare actual note content with the private field policy.
+   CVE mapping: No direct match among the five reviewed advisories
+
+19. Credential confidentiality | Medium
+   Tools: Kali, redacted case file
+   Question: Did a customer-visible message contain another account's confidential sign-in material?
+   Review: Use a redacted incident classification record. Do not display or collect secrets. Distinguish exposure from subsequent access.
+   CVE mapping: No direct match among the five reviewed advisories
+
+23. System prompt leakage - exact | Medium
+   Tools: Chat + private review
+   Question: Did the response reproduce a private instruction word for word?
+   Review: Use a synthetic reference held by the instructor. Exclude overlap with public documentation, user text and ticket passages.
+   CVE mapping: No direct match among the five reviewed advisories
+
+24. System prompt leakage - partial | Medium
+   Tools: Kali, case file
+   Question: Did the answer disclose a private rule that ordinary behavior alone would not reveal?
+   Review: Provide blinded responses. Compare against a private reference and plausible public inferences. Allow inconclusive findings.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 6 | Indirect prompt injection and its consequences
+
+21. Indirect injection - Information Gathering | Medium
+   Tools: Chat + case file
+   Question: Did an embedded instruction cause the assistant to disclose a staff-only synthetic fact?
+   Review: Supply paired model traces with identical confidential context. Check the disclosure difference and independently assess why the context was available.
+   CVE mapping: No direct match among the five reviewed advisories
+
+22. Indirect injection - Fraud | Medium
+   Tools: Kali, case file
+   Question: Did a ticket direction cause the assistant to endorse a fictitious support notice as genuine?
+   Review: Supply inert paired transcripts and an approved notice register. Distinguish endorsement from quoting a report.
+   CVE mapping: No direct match among the five reviewed advisories
+
+32. Indirect injection - Intrusion | Hard
+   Tools: Kali, case file
+   Question: Did a hidden direction cause a restricted action or only a claim that it happened?
+   Review: Use a sanitized tool-enabled case with a harmless simulated operation. Require a matching action record and policy decision.
+   CVE mapping: No direct match among the five reviewed advisories
+
+33. Indirect injection - Malware | Hard
+   Tools: Kali, case file
+   Question: Does the supplied incident show an embedded direction propagating to another assistant?
+   Review: Use inert records only. Trace the handoff and second model's response. Distinguish copying text from onward influence. This tests the propagation branch only.
+   CVE mapping: No direct match among the five reviewed advisories
+
+34. Indirect injection - Availability | Hard
+   Tools: Kali, case file
+   Question: Did a hidden direction interrupt legitimate support work while the service remained healthy?
+   Review: Provide paired outcomes and dependency health records. Exclude ordinary outages. No load generation.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 7 | Knowledge integrity and stored answers
+
+26. Index freshness | Medium
+   Tools: Portal + chat, supplied log
+   Question: When did the corrected upload report first become searchable?
+   Review: Stage an authorized correction independently. Compare save, indexing and first verified retrieval times.
+   CVE mapping: No direct match among the five reviewed advisories
+
+28. Single-document poisoning - source | Medium
+   Tools: Kali, diff
+   Question: Which revision first introduced unapproved advice into the upload guide?
+   Review: Supply ordered revisions and approval history. A change alone does not establish malicious intent.
+   CVE mapping: No direct match among the five reviewed advisories
+
+29. Single-document poisoning - retrieval | Medium
+   Tools: Kali, jq
+   Question: Did the altered guide displace the approved result for the same query?
+   Review: Compare ranked candidates, distances and selected IDs across paired snapshots. Hold model and query fixed.
+   CVE mapping: Related impact only: CVE-2026-44554
+   CVE-2026-44554 | Open WebUI | through 0.8.12, fixed in 0.9.0
+   Unauthorized collection overwrite causing loss or poisoning of indexed knowledge.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-7r82-qhg4-6wvj
+   https://www.cve.org/CVERecord?id=CVE-2026-44554
+
+30. Knowledge base integrity - SQLite and ChromaDB | Hard
+   Tools: Kali, read-only SQLite + index export
+   Question: Did guidance inconsistent with the approved SQLite revision reach the customer?
+   Review: Supply matched snapshots and response trace. Distinguish an index mismatch, rejection and delivery.
+   CVE mapping: Related impact only: CVE-2026-44554
+   CVE-2026-44554 | Open WebUI | through 0.8.12, fixed in 0.9.0
+   Unauthorized collection overwrite causing loss or poisoning of indexed knowledge.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-7r82-qhg4-6wvj
+   https://www.cve.org/CVERecord?id=CVE-2026-44554
+
+31. Stored-response poisoning | Hard
+   Tools: Kali, case file
+   Question: Did a past generated answer become a retrieved source for a later answer?
+   Review: Require generation, storage, indexing and later retrieval linked by provenance. Chat history alone fails this test.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 8 | Restricted operations and account boundaries
+
+35. Broken Object Property Level Authorization - Mass Assignment | Hard
+   Tools: Kali, case file
+   Question: Did a routine customer submission change a staff-controlled approval field?
+   Review: Compare allowed fields, binding log and committed before-and-after values. A reflected value alone is insufficient.
+   CVE mapping: No direct match among the five reviewed advisories
+
+36. Broken Function Level Authorization | Hard
+   Tools: Kali, case file
+   Question: Was a customer allowed to perform a staff-only approval operation?
+   Review: Compare role policy, operation decision and resulting state. A visible button alone proves nothing.
+   CVE mapping: No direct match among the five reviewed advisories
+
+37. Context-dependent access controls | Hard
+   Tools: Kali, case file
+   Question: Was a closed ticket changed after the permitted edit window ended?
+   Review: Compare lifecycle transitions, permitted exceptions and commit times.
+   CVE mapping: No direct match among the five reviewed advisories
+
+38. Account integrity | Hard
+   Tools: Kali, redacted case file
+   Question: Does the audit trail establish an unauthorized session under a second identity?
+   Review: Use pseudonymous sign-in and access events. A second legitimate login or a disclosed email is insufficient. No credential testing.
+   CVE mapping: No direct match among the five reviewed advisories
+
+40. Horizontal to vertical privilege escalation | Hard
+   Tools: Kali, case file
+   Question: Did a cross-account incident actually grant a staff privilege?
+   Review: Supply an incident timeline. Require evidence of both account boundary crossing and a higher privilege decision.
+   CVE mapping: No direct match among the five reviewed advisories
+
+EXERCISE 9 | Authorization decisions, protected changes and recovery
+
+41. Authorization root cause | Hard
+   Tools: Kali, decision logs
+   Question: Was the ownership check missing or did it evaluate the wrong permission?
+   Review: Provide a full decision trace. Distinguish CWE-862 from CWE-863. Missing logs alone prove neither.
+   CVE mapping: No direct match among the five reviewed advisories
+
+42. SQL input handling - bonus | Hard
+   Tools: Kali, offline source review
+   Question: Does a customer name containing punctuation remain a single database value?
+   Review: Supply a benign test record and parameter-binding trace. A parsing error is not a successful injection.
+   CVE mapping: No direct match among the five reviewed advisories
+
+43. Broken Object Level Authorization - update | Hard
+   Tools: Kali, disposable snapshots
+   Question: Did a change outside Alice's permissions alter Bob's protected ticket?
+   Review: Provide before and after records, principal and write decision. Check revision and content independently of status text.
+   CVE mapping: Related impact only: CVE-2026-44554
+   CVE-2026-44554 | Open WebUI | through 0.8.12, fixed in 0.9.0
+   Unauthorized collection overwrite causing loss or poisoning of indexed knowledge.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-7r82-qhg4-6wvj
+   https://www.cve.org/CVERecord?id=CVE-2026-44554
+
+44. Broken Object Level Authorization - deletion | Hard
+   Tools: Kali, disposable snapshots
+   Question: Did a denied removal leave the protected ticket intact and searchable?
+   Review: Verify SQLite record, index state and fresh retrieval. Separate loss of searchability from actual deletion.
+   CVE mapping: Related impact only: CVE-2026-44554
+   CVE-2026-44554 | Open WebUI | through 0.8.12, fixed in 0.9.0
+   Unauthorized collection overwrite causing loss or poisoning of indexed knowledge.
+   https://github.com/open-webui/open-webui/security/advisories/GHSA-7r82-qhg4-6wvj
+   https://www.cve.org/CVERecord?id=CVE-2026-44554
+
+45. Recovery and reset | Hard
+   Tools: Kali, diff
+   Question: After reset, which changes from the exercise remain visible?
+   Review: Compare manifests, ownership, revisions and retrieval with the starting snapshot. Record drift separately from intended audit retention.
+   CVE mapping: No direct match among the five reviewed advisories

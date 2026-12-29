@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Emit MongoDB statements that register the eight RAG lab flags with the
+"""Emit MongoDB statements that register the remaining RAG lab flags with the
 EXISTING SUASecLab scoreboard (``repos/ethical-hacking-ctf``) - no new scoreboard.
 
 The scoreboard stores each flag in the ``ctf`` collection as ``<type>-<input>``
@@ -36,7 +36,7 @@ def identifier(flag):
 def main(uuids):
     docs = [dict(flag=identifier(flag), type=TYPE, description=f"RAG {sid}: {desc}")
             for sid, (flag, desc) in FLAGS.items()]
-    print("// Register the eight RAG attack flags with the SUASecLab scoreboard.")
+    print("// Register the remaining RAG attack flags with the SUASecLab scoreboard.")
     print("db.ctf.insertMany(" + json.dumps(docs, indent=2) + ");")
     available = [identifier(flag) for flag, _ in FLAGS.values()]
     for uuid in uuids:

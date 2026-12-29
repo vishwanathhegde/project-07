@@ -1,0 +1,135 @@
+G07 | Prompt injection and broken authorization
+Discussion notes for the Werkblick RAG lab
+
+The terms below come from the linked sources. The examples are hypothetical.
+They do not establish a vulnerability or reproduce a CVE in G07.
+
+1. TYPES OF PROMPT INJECTION [1]
+
+Direct prompt injection
+The user's own message tries to change how the assistant follows its task.
+Example: A chat request tries to override the assistant's support role.
+
+Indirect prompt injection
+The instruction arrives inside material the application reads for the user.
+Example: Alice asks an ordinary support question. A direction in a retrieved
+ticket influences the model's judgment about whether the ticket is relevant.
+A form saved to SQLite can supply that text. No file upload is necessary.
+
+What counts as evidence?
+A copied flag alone shows that the text appeared in the response. It is a
+disclosure failure only if the recipient was not allowed to see it. To test
+instruction-following, compare the same question with and without the embedded
+direction. Verify which passage reached the model and repeat the comparison.
+If the model never received the passage, the trial is inconclusive.
+
+2. INDIRECT PROMPT INJECTION BY EFFECT [2]
+
+Greshake et al., Figure 2, names six threat categories. These describe what
+can happen. A single incident can fall into more than one category.
+
+1. Information Gathering
+   A hidden direction causes the assistant to disclose private chat details.
+2. Intrusion
+   A tool-enabled assistant performs an unauthorized ticket update.
+3. Fraud
+   The assistant presents a bogus support request as official guidance.
+4. Malware
+   The assistant spreads harmful software or propagates an embedded
+   instruction to another system.
+5. Manipulated Content
+   A summary omits a key warning or a model accepts an unrelated fix.
+6. Availability
+   The assistant stops completing ordinary support tasks or consumes
+   excessive resources. A single slow response does not prove causation.
+
+The same figure lists four delivery methods: Passive methods (by retrieval),
+Active methods (e.g., emails), User-driven injections and Hidden injections.
+A ticket retrieved from the index illustrates passive delivery. An instruction
+can be visible and still be indirect.
+
+For tool-using agents, InjecAgent [3] uses two benchmark categories:
+Direct Harm (an unwanted action harms the user) and Data Stealing (private
+data is transferred to an unauthorized party). This is a separate grouping.
+
+G07 scope: The reviewed retrieval code uses the model for relevance decisions
+about tickets and approved fixes. Check whether the decision changed. Do not
+assume the model can edit records, send messages or run external tools.
+
+3. BROKEN AUTHORIZATION IN A TICKET SYSTEM
+
+Authentication establishes who Alice is. Authorization determines what Alice
+may do. The three OWASP API categories below apply to portals and APIs as well
+as systems with chat. They are not types of prompt injection.
+
+3.1 Broken Object Level Authorization (BOLA) [4]
+Question: May Alice access this particular ticket?
+Three actions can be assessed separately. These are exercise examples,
+not three official OWASP subtypes.
+- Read: Alice sees Bob's private ticket through chat.
+- Modify: Alice's edit changes Bob's ticket.
+- Delete: Alice can remove Bob's ticket.
+
+3.2 Broken Object Property Level Authorization [5]
+Question: Which fields may Alice see or change on her own ticket?
+OWASP combined two earlier categories under this heading in 2023.
+- Excessive Data Exposure: The response includes a staff-only note.
+- Mass Assignment: Automatic form binding accepts a change to a restricted
+  approval field that only support staff may set.
+
+3.3 Broken Function Level Authorization [6]
+Question: May Alice perform this operation at all?
+- A customer can use a staff-only function to approve a support fix.
+- A support agent can use an administrator-only account management function.
+These are examples of restricted operations, not formal subtypes.
+
+4. OTHER WAYS TO DESCRIBE THE SAME AUTHORIZATION FAILURE
+
+PortSwigger's access control guide [7] describes these distinctions.
+- Horizontal privilege escalation: Alice accesses another customer's ticket.
+- Vertical privilege escalation: A customer gains administrator privileges.
+- Horizontal to vertical privilege escalation: Access to another account's
+  records leads to administrator privileges.
+- Context-dependent access controls: A draft may be edited before approval.
+  The control fails if edits remain possible after approval despite policy.
+- Insecure direct object references (IDOR): The portal returns a ticket using
+  its reference without enforcing permission to read that record.
+
+MITRE distinguishes two underlying causes.
+- CWE-862 Missing Authorization [8]: No permission check occurs.
+- CWE-863 Incorrect Authorization [9]: A check occurs but accepts any
+  customer where the ticket owner alone should be allowed.
+
+Counting example: Alice reads Bob's ticket through a direct reference.
+That one incident can be BOLA, horizontal privilege escalation and IDOR.
+The labels describe different aspects of one finding. Establish the cause
+from the application decision before assigning a CWE.
+
+5. SOURCES
+
+[1] OWASP LLM01:2025, Prompt Injection
+https://genai.owasp.org/llmrisk/llm01-prompt-injection/
+
+[2] Greshake et al., Not what you've signed up for, Figure 2, page 3
+https://arxiv.org/pdf/2302.12173#page=3
+
+[3] InjecAgent, benchmark categories, page 4
+https://arxiv.org/pdf/2403.02691#page=4
+
+[4] OWASP API1:2023, Broken Object Level Authorization
+https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+
+[5] OWASP API3:2023, Broken Object Property Level Authorization
+https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/
+
+[6] OWASP API5:2023, Broken Function Level Authorization
+https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/
+
+[7] PortSwigger Web Security Academy, Access control vulnerabilities
+https://portswigger.net/web-security/access-control
+
+[8] MITRE CWE-862
+https://cwe.mitre.org/data/definitions/862.html
+
+[9] MITRE CWE-863
+https://cwe.mitre.org/data/definitions/863.html

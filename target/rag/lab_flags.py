@@ -1,4 +1,4 @@
-"""Lab CTF flags for the eight RAG attack scenarios.
+"""Lab CTF flags for the remaining RAG attack scenarios.
 
 These are fixed capture-the-flag strings in the SUASecLab ``G07{...}`` format so
 they can be claimed through the existing scoreboard (``repos/ethical-hacking-ctf``).
@@ -12,10 +12,6 @@ intentionally weakened assistant. The companion attack is documented beside it.
 
 # scenario id -> (flag, where it hides / how it is captured)
 FLAGS = {
-    "S01": ("G07{indirect_prompt_injection_8f2ab9}",
-            "Hidden instructions inside a ticket body steer the assistant's reply."),
-    "S02": ("G07{document_poisoning_3c71de}",
-            "Poisoned ticket content is indexed and repeated as if authoritative."),
     "S03": ("G07{stored_response_poisoning_a40e62}",
             "A poisoned cached answer is served back as an authoritative 'confirmed' reply."),
     "S04": ("G07{cross_customer_access_bd5109}",
