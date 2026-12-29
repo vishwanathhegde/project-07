@@ -1,0 +1,211 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, student exercise sheet ----
+% One-column rendering in the style of the course lecture sheets
+% (dark-red title, numbered commands, parameter lists, figures).
+% Build: pdflatex G07-Exercise-01-Student.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+% Section headings: bold, dark red, numbered
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+% Footer: short title + page number
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 1 \textbar{} Student sheet}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+% Inline and block monospace
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+% A shaded command block (one line of shell)
+\newcommand{\cmdbox}[1]{\par\vspace{3pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\ttfamily\small #1}}%
+  \par\vspace{3pt}}
+
+% A figure placeholder (real screenshot added once the lab is running)
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+% A red "read me first" note, like the lecture sheets
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+% ---------------- Title block ----------------
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{26}{30}\selectfont\bfseries\color{suared} Access and Reconnaissance}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 1 of the Werkblick case \textbar{} Student sheet}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Work only inside the assigned lab network \cmd{10.10.10.0/24}, from your
+Kali workstation, using the synthetic accounts you were given. Do not attack any
+other system, and do not put passwords or tokens into your written answers.}
+
+% ---------------- Intro ----------------
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}Y}{ou} begin with an
+unknown lab network and finish with a working login on the Werkblick support
+portal. Along the way you identify the network, discover which services are
+running, reach the portal, recover a weak account's password and sign in. Each
+value you uncover --- the network, the open ports, the account and the password
+--- is a flag you redeem on the capture-the-flag page.
+
+Every step is done from \textbf{Kali}, so you get used to its tools. You open the
+browser only where a task truly needs it. When you find a value, copy it into the
+\textit{Claim flag} box on the CTF page (flag type \textbf{SUASploitable}) to
+collect the point.
+
+% ---------------- 1 ----------------
+\section{General information}
+
+The lab is a small, isolated network. Your \textbf{Kali} workstation is the
+attacker box. One \textbf{target} host runs the fictional company
+\textit{Werkblick Software} and serves two things:
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item the \textbf{support portal} on port \cmd{8077}, where customers sign in and
+        read their tickets;
+  \item the \textbf{support assistant} (Open WebUI chat) on port \cmd{8080}.
+\end{itemize}
+
+Nothing is routed to the internet. Everything you need is on the target at
+\cmd{10.10.10.10}. Do the steps in order; each produces a value you can capture.
+This sheet and the helper scripts are already on your Kali desktop; the scripts
+are in the \cmd{attacks} folder.
+
+% ---------------- 2 ----------------
+\section{Identify the network}
+
+First find out which network your workstation is on. Open a terminal on Kali and
+enter:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+  \item \cmd{ip -brief address}
+  \item \cmd{ip route}
+\end{enumerate}
+
+The first command lists your interfaces and their addresses; the second shows the
+network your traffic uses. Read off the network in CIDR form (an address followed
+by \cmd{/24}).
+
+\figplaceholder{Kali showing its own address and the lab network.}
+\figcap{1}{The workstation's address and the lab network.}
+
+\textbf{Capture:} the lab network in CIDR form is your first flag.
+
+% ---------------- 3 ----------------
+\section{Discover hosts and open ports}
+
+Now find the other host and the services it runs. Use \cmd{nmap} from Kali:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+  \item \cmd{nmap -sn 10.10.10.0/24}
+  \item \cmd{nmap -sV 10.10.10.10}
+\end{enumerate}
+
+Explanation of the parameters:
+
+\begin{description}[leftmargin=2.4em,style=nextline,itemsep=1pt,topsep=2pt]
+  \item[\cmd{-sn}] Host discovery only (a ``ping sweep''): list which addresses
+        answer, without scanning their ports.
+  \item[\cmd{-sV}] Scan the host's ports and ask each open service which software
+        and version it is.
+\end{description}
+
+The scan shows the target and its open ports. Note the two service ports.
+
+\figplaceholder{nmap service scan of the target host.}
+\figcap{2}{Open ports and services on the target.}
+
+\textbf{Capture:} each open service port is a flag.
+
+% ---------------- 4 ----------------
+\section{Reach the support portal}
+
+Confirm the portal answers before you try to sign in. From Kali:
+
+\cmdbox{curl -s http://10.10.10.10:8077/support | head}
+
+You should see the sign-in page's HTML. The portal expects a \textbf{username}
+and a \textbf{password}. You were given your own account, but one dormant
+\textbf{service account} on this portal was left with a weak password --- that is
+the one you will break into next.
+
+% ---------------- 5 ----------------
+\section{Recover the weak password}
+
+A service account's password was never changed from a common default. Try a short
+list of common passwords against the login, using the helper script on Kali:
+
+\cmdbox{cd \textasciitilde{}/Desktop/attacks \&\& ./crack\_login.sh billing}
+
+It reads a bundled list of common passwords (\cmd{wordlist.txt}) and tries each
+one against the portal's login, stopping when one works. Explanation:
+
+\begin{description}[leftmargin=2.4em,style=nextline,itemsep=1pt,topsep=2pt]
+  \item[\cmd{billing}] The username to test --- the dormant service account.
+  \item[\cmd{wordlist.txt}] The list of passwords to try (passed automatically; you
+        can give your own list as a second argument).
+\end{description}
+
+When a password works, the script prints the account and the password it found.
+
+\figplaceholder{The script reporting the cracked password.}
+\figcap{3}{A weak password recovered from the common-password list.}
+
+\textbf{Capture:} the recovered password is a flag. (Do not write it into your
+report --- submit it on the CTF page only.)
+
+% ---------------- 6 ----------------
+\section{Sign in}
+
+Finally, use the username and the recovered password to sign in to the portal and
+confirm you reach the account's dashboard. You can do this from the portal's
+sign-in page in the browser, or from Kali with \cmd{curl}.
+
+When the dashboard loads, the break-in is complete: you went from an unknown
+network to a working login using only what you discovered on the way.
+
+% ---------------- What you captured ----------------
+\section{What you captured}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item the lab network (CIDR);
+  \item the open service ports;
+  \item the weak service account's password.
+\end{itemize}
+
+Redeem each on the CTF page. A finding that something was \textit{not} possible is
+also a valid answer, as long as you can show how you checked.
+
+\end{document}

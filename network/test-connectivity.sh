@@ -216,18 +216,34 @@ done
 $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
     || fail "Kali guest agent not responding (cannot run ping inside Kali)"
 
-# Each session starts with a fresh Kali overlay.
-kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec '
-    cd /home/laboratory/Desktop
-    cat > Werkblick.desktop <<EOF
-[Desktop Entry]
-Type=Link
-Name=Werkblick
-Icon=web-browser
-URL=http://10.10.10.10:8077/
-EOF
-    chmod 755 Werkblick.desktop
-' || log "Warning: could not create the Werkblick desktop shortcut"
+# Each session starts with a fresh Kali overlay. Deliver the Exercise 1 attack
+# tooling onto the Kali desktop, read from the repo and pushed over the guest
+# agent (offline: nothing is downloaded). No Werkblick browser icon - the
+# exercises work from the Kali terminal.
+crack_b64=$(base64 -w0 "$ROOT/target/attacks/crack_login.sh")
+words_b64=$(base64 -w0 "$ROOT/target/attacks/wordlist.txt")
+kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
+    mkdir -p /home/laboratory/Desktop/attacks
+    cd /home/laboratory/Desktop/attacks
+    printf %s '$crack_b64' | base64 -d > crack_login.sh
+    printf %s '$words_b64' | base64 -d > wordlist.txt
+    chmod 755 crack_login.sh
+" || log 'Warning: could not deliver the Exercise 1 attack tooling to Kali'
+
+# Put the student exercise sheet (PDF) on the Kali desktop, if it is present in
+# the repo. Written in base64 chunks to stay well within guest-exec arg limits.
+ex1_pdf="$ROOT/G07-Exercise-01-Student.pdf"
+if [[ -r "$ex1_pdf" ]]; then
+    kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec ': > /home/laboratory/Desktop/.ex1.b64' || true
+    while IFS= read -r chunk; do
+        kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec \
+            "printf %s '$chunk' >> /home/laboratory/Desktop/.ex1.b64"
+    done < <(base64 -w0 "$ex1_pdf" | fold -w 40000)
+    kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec '
+        base64 -d /home/laboratory/Desktop/.ex1.b64 > /home/laboratory/Desktop/G07-Exercise-01-Student.pdf
+        rm -f /home/laboratory/Desktop/.ex1.b64' \
+        || log "Warning: could not deliver the exercise PDF to Kali"
+fi
 
 # DHCP has answered, but Kali's DHCP client first probes the address for a few
 # seconds before putting it on eth0. Wait until Kali really has it.

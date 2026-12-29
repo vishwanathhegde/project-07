@@ -28,3 +28,64 @@ services:
     environment:
       ENABLE_CHAT: "${G07_CHAT:-false}"
       ENABLE_CHAT_UPLOAD: "false"
+
+  # --- G07 local CTF scoreboard -------------------------------------------
+  # Reuses repos/ethical-hacking-ctf, repos/sidecar and
+  # repos/workadventure-admin/database/mongo-init.js unchanged. Images are built
+  # by local.sh; the Mongo seed (local user + Exercise flags from
+  # target/scripts/06-ctf-flags.py) is generated into $G07_MONGO_INIT by local.sh.
+  # The page opens as a WorkAdventure panel at /ctf on the game host (g07.m4).
+  admin-db:
+    image: mongo:8
+    networks: [default]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: workadventure
+      MONGO_INITDB_DATABASE: workadventure
+    tmpfs:
+      - /data/db
+    volumes:
+      - "${G07_MONGO_INIT:?Run via build-all.sh / local.sh}:/docker-entrypoint-initdb.d:ro"
+
+  sidecar:
+    image: g07local-sidecar:latest
+    pull_policy: never
+    networks: [default]
+    depends_on: [admin-db]
+    environment:
+      MONGODB_URI: "mongodb://workadventure:workadventure@admin-db:27017/workadventure?authSource=workadventure"
+      JWT_KEY: "g07-local-ctf-signing-key"
+      JITSI_ISS: "g07"
+      SECRET_JITSI_KEY: "unused-locally"
+      JITSI_URL: "http://localhost"
+      NOVNC_SUBDIR: "/"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "g07local_offline"
+      traefik.http.routers.g07sidecar.rule: "Host(`play.workadventure.localhost`) && PathPrefix(`/g07-sidecar`)"
+      traefik.http.routers.g07sidecar.priority: "10"
+      traefik.http.routers.g07sidecar.entrypoints: "web"
+      traefik.http.routers.g07sidecar.middlewares: "g07sidecar-strip@docker"
+      traefik.http.middlewares.g07sidecar-strip.stripprefix.prefixes: "/g07-sidecar"
+      traefik.http.services.g07sidecar.loadbalancer.server.port: "8080"
+
+  ctf:
+    image: g07local-ctf:latest
+    pull_policy: never
+    networks: [default]
+    depends_on: [admin-db, sidecar]
+    environment:
+      SIDECAR_URL: "sidecar:8080"
+      DB_NAME: "workadventure"
+      DB_HOST: "admin-db"
+      DB_USER: "workadventure"
+      DB_PASSWORD: "workadventure"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "g07local_offline"
+      traefik.http.routers.g07ctf.rule: "Host(`play.workadventure.localhost`) && PathPrefix(`/ctf`)"
+      traefik.http.routers.g07ctf.priority: "10"
+      traefik.http.routers.g07ctf.entrypoints: "web"
+      traefik.http.routers.g07ctf.middlewares: "g07ctf-strip@docker"
+      traefik.http.middlewares.g07ctf-strip.stripprefix.prefixes: "/ctf"
+      traefik.http.services.g07ctf.loadbalancer.server.port: "8080"

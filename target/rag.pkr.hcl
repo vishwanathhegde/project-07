@@ -58,6 +58,15 @@ variable "portal_passwords" {
   default   = "{}"
 }
 
+# Optional deliberately-weak service-account password for the Exercise 1
+# credential-cracking task. Empty (default) leaves the exercise disabled; set it
+# in lab.env to a line from target/attacks/wordlist.txt to plant the account.
+variable "weak_billing_password" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
 source "qemu" "target" {
   iso_url      = "${path.root}/offline/iso/${var.iso_file}"
   iso_checksum = var.iso_checksum
@@ -194,6 +203,7 @@ build {
   provisioner "shell" {
     execute_command = "echo '${var.password}' | sudo -S -E bash '{{ .Path }}'"
     timeout         = "90m" # ~3.5 GB of downloads on 1 vCPU
+    environment_vars = ["WEAK_BILLING_PASSWORD=${var.weak_billing_password}"]
     inline          = [
       "set -euo pipefail",
       "install -d -m 0755 /opt/rag-lab/scripts",

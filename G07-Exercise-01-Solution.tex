@@ -1,0 +1,187 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, INSTRUCTOR SOLUTION sheet ----
+% Same one-column style as the student sheet. Screenshots are labelled
+% placeholders until captured in a running lab.
+% Build: pdflatex G07-Exercise-01-Solution.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 1 \textbar{} Instructor solution}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\cmdbox}[1]{\par\vspace{3pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\ttfamily\small #1}}%
+  \par\vspace{3pt}}
+
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+% Flag to award (expected capture)
+\newcommand{\award}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{suared}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{\color{suared}Flag to award:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{24}{28}\selectfont\bfseries\color{suared} Access and Reconnaissance}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 1 of the Werkblick case \textbar{} Instructor solution (replicable walkthrough)}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Instructor-only. Figures are placeholders until captured from a running
+lab. One secret is deliberately not printed here: the weak account's password is
+whatever \cmd{WEAK\_BILLING\_PASSWORD} is set to in \cmd{lab.env} (a line from
+\cmd{wordlist.txt}); the cracking command reveals it live.}
+
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}T}{his} is the full
+solution path for Exercise 1. Every step is run from \textbf{Kali}. The exercise
+produces four captures --- the lab network, the two service ports, and the weak
+password --- each redeemed on the CTF page (type \textbf{SUASploitable}). The
+flags are registered per student by \cmd{target/scripts/06-ctf-flags.py}.
+
+% ---------------- 1 ----------------
+\section{Preconditions}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item The target image was built with \cmd{WEAK\_BILLING\_PASSWORD} set in
+        \cmd{lab.env}, so the weak \cmd{billing} account exists.
+  \item \cmd{build-all.sh run} has delivered \cmd{crack\_login.sh},
+        \cmd{wordlist.txt} and this exercise's PDF to the Kali desktop.
+  \item The student is on Kali, on the isolated network \cmd{10.10.10.0/24}.
+\end{itemize}
+
+% ---------------- 2 ----------------
+\section{Identify the network}
+
+\cmdbox{ip -brief address}
+\cmdbox{ip route}
+
+\cmd{ip -brief address} shows Kali's interface with a DHCP address in
+\cmd{10.10.10.100--200}; \cmd{ip route} shows traffic on the \cmd{10.10.10.0/24}
+link (there is no default route --- nothing is routed off the lab). The network
+in CIDR form is the capture.
+
+\figplaceholder{Kali's address and the lab network.}
+\figcap{1}{The workstation's address and the lab network.}
+
+\award{\cmd{10.10.10.0/24}}
+
+% ---------------- 3 ----------------
+\section{Discover hosts and open ports}
+
+\cmdbox{nmap -sn 10.10.10.0/24}
+\cmdbox{nmap -sV 10.10.10.10}
+
+Host discovery answers for the host bridge (\cmd{10.10.10.1}), the target
+(\cmd{10.10.10.10}) and Kali itself. The service scan of the target shows the two
+student-facing web services:
+
+\begin{description}[leftmargin=2.4em,style=nextline,itemsep=1pt,topsep=2pt]
+  \item[\cmd{8077/tcp}] the Werkblick support portal (HTTP).
+  \item[\cmd{8080/tcp}] the Werkblick support assistant / Open WebUI (HTTP).
+\end{description}
+
+The internal services (Ollama, ChromaDB) are bound to localhost on the target and
+do not appear. Confirm the exact port list against the live scan; any additional
+open port is a legitimate bonus finding.
+
+\figplaceholder{nmap -sV of 10.10.10.10 showing 8077 and 8080.}
+\figcap{2}{Open ports and services on the target.}
+
+\award{\cmd{8077} \quad and \quad \cmd{8080}}
+
+% ---------------- 4 ----------------
+\section{Reach the support portal}
+
+\cmdbox{curl -s http://10.10.10.10:8077/support | head}
+
+Returns HTTP 200 and the sign-in page HTML (a login form and a \cmd{csrf} meta
+tag). This confirms the portal is reachable and that login needs a username and a
+password. No flag for this step --- it is a check.
+
+% ---------------- 5 ----------------
+\section{Recover the weak password}
+
+\cmdbox{cd \textasciitilde{}/Desktop/attacks \&\& ./crack\_login.sh billing}
+
+The script fetches a fresh CSRF token and tries each password in \cmd{wordlist.txt}
+against \cmd{/support/api/login} until one returns HTTP 200, then prints the
+account and the recovered password. With the default wordlist it succeeds on the
+entry that matches \cmd{WEAK\_BILLING\_PASSWORD} (line 9 of the bundled list in
+the reference build).
+
+\rednote{The literal password is not printed in this document (lab credentials
+rule). It is the value set in \cmd{lab.env} and shown live in the command output /
+the screenshot below. Verify offline with the login query: the planted hash
+accepts that password and rejects any other.}
+
+\figplaceholder{crack\_login.sh reporting ``cracked after N tries'' with the password.}
+\figcap{3}{The weak password recovered from the common-password list.}
+
+\award{the recovered password (whatever \cmd{WEAK\_BILLING\_PASSWORD} is set to)}
+
+% ---------------- 6 ----------------
+\section{Sign in}
+
+\cmdbox{\# in the browser: http://10.10.10.10:8077/support  -> log in as billing}
+
+Signing in with \cmd{billing} and the recovered password loads the account
+dashboard, completing the walkthrough. No separate flag --- it demonstrates that
+the recovered credential is valid.
+
+% ---------------- Scoring ----------------
+\section{Scoring and reset}
+
+Register the four Exercise 1 flags for each student's WorkAdventure UUID:
+
+\cmdbox{WEAK\_BILLING\_PASSWORD=... python3 target/scripts/06-ctf-flags.py <uuid> | mongosh workadventure}
+
+This adds \cmd{suasploitable-10.10.10.0/24}, \cmd{suasploitable-8077},
+\cmd{suasploitable-8080} and \cmd{suasploitable-<password>} to the student's
+\cmd{availableFlags}; they are awarded when the student submits the matching value
+on the CTF page.
+
+\textbf{Reset:} rebuilding the target image (or restoring it from the cached
+baseline) restores the account and tickets to their initial state. A student
+finding that a step was \textit{not} possible, with evidence of how they checked,
+is a valid result.
+
+\end{document}

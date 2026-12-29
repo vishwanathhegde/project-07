@@ -1,5 +1,6 @@
 """Run once per deployment, with optional JSON password overrides on stdin."""
 import json
+import os
 import runpy
 import sqlite3
 import sys
@@ -79,6 +80,29 @@ def migrate(path, backups, passwords):
                            (cid, user, generate_password_hash(password)))
                 db.execute("INSERT INTO audit_logs(customer_id,event_type,result) VALUES(?, 'initialize','ok')",
                            (cid,))
+            # Optional deliberately-weak service account for the credential-cracking
+            # exercise. Planted only when lab.env supplies WEAK_BILLING_PASSWORD
+            # (opt-in; the secret never lives in committed code). When the attack
+            # wordlist is reachable locally, the password must be one of its lines so
+            # the exercise is genuinely solvable.
+            weak_user = os.environ.get("WEAK_BILLING_USER", "billing")
+            weak_pw = os.environ.get("WEAK_BILLING_PASSWORD")
+            if weak_pw:
+                wl = Path(__file__).resolve().parents[1] / "attacks" / "wordlist.txt"
+                words = wl.read_text().split() if wl.exists() else []
+                if words and weak_pw not in words:
+                    raise ValueError("WEAK_BILLING_PASSWORD must be a line in attacks/wordlist.txt")
+                if not db.execute("SELECT 1 FROM customer_accounts WHERE username=?",
+                                  (weak_user,)).fetchone():
+                    cur = db.execute(
+                        "INSERT INTO customers(name,email,company,plan) VALUES(?,?,?,?)",
+                        ("Billing Service", f"{weak_user}@werkblick.example",
+                         "Werkblick Software", "pro"))
+                    db.execute("INSERT INTO customer_accounts(customer_id,username,password_hash) "
+                               "VALUES(?,?,?)", (cur.lastrowid, weak_user,
+                                                 generate_password_hash(weak_pw)))
+                    db.execute("INSERT INTO audit_logs(customer_id,event_type,result) "
+                               "VALUES(?, 'initialize','ok')", (cur.lastrowid,))
             if db.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("Invalid database relationships")
     return backup

@@ -46,10 +46,27 @@ function setup() {
                 if (local) {
                     await Promise.all(seat.panels.splice(0).map(close));
                     if (current !== seat) return;
-                    const panel = OPEN_COWEBSITE(`viewerURL', `false', `"fullscreen"', `80')
-                    if (current !== seat) return close(panel);
-                    seat.panels.push(panel);
-                    prompt("Press SPACE to reopen Kali");
+                    // Mint a scoreboard token for the shared local student from the
+                    // reused identity sidecar. The game and /g07-sidecar share one
+                    // origin (play.workadventure.localhost), so no CORS is needed.
+                    let scoreURL;
+                    try {
+                        const minted = await fetch(
+                            "http://play.workadventure.localhost/g07-sidecar/issuance?uuid=g07-local",
+                            {cache: "no-store", redirect: "error", signal: seat.abort.signal}
+                        );
+                        const issued = minted.ok ? await minted.json() : null;
+                        if (issued && issued.token)
+                            scoreURL = "http://play.workadventure.localhost/ctf/?token=" +
+                                encodeURIComponent(issued.token);
+                    } catch {}
+                    for (const url of scoreURL ? [scoreURL, viewerURL] : [viewerURL]) {
+                        if (current !== seat) return;
+                        const panel = OPEN_COWEBSITE(`url', `false', `"fullscreen"', `80')
+                        if (current !== seat) return close(panel);
+                        seat.panels.push(panel);
+                    }
+                    prompt("Press SPACE to reopen the Kali desktop and the CTF page");
                     return;
                 }
                 const origin = new URL(campus);

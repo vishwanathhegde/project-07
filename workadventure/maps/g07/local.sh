@@ -10,6 +10,10 @@ root=$(cd "$here/../../.." && pwd)
 export G07_ROOM="$here/room"
 src="${WA_SOURCE:-$root/workadventure}"
 run="$HOME/.local/share/g07/workadventure-1.33.11"
+# Mongo init+seed for the local CTF scoreboard (mounted into admin-db).
+export G07_MONGO_INIT="$run/g07-mongo-init"
+# The recovered weak password (if provisioned) is a flag; read it from lab.env.
+[[ -r "$root/lab.env" ]] && . "$root/lab.env" || true
 mode=${1:-up}
 
 case "$mode" in
@@ -26,7 +30,17 @@ case "$mode" in
         fi
         if [[ ! -s "$G07_ROOM/script.js" || "$here/g07.m4" -nt "$G07_ROOM/script.js" ]]; then
             python3 "$here/build_script.py"
-        fi ;;
+        fi
+        # CTF Mongo seed: reuse the admin mongo-init.js (creates the workadventure
+        # DB user + collections), then add the local student and Exercise 1 flags
+        # emitted by target/scripts/06-ctf-flags.py. Runs on first admin-db init.
+        mkdir -p "$G07_MONGO_INIT"
+        cp "$root/repos/workadventure-admin/database/mongo-init.js" "$G07_MONGO_INIT/01-mongo-init.js"
+        {
+            echo 'db = db.getSiblingDB("workadventure");'
+            echo 'db.users.updateOne({uuid:"g07-local"},{$setOnInsert:{uuid:"g07-local",name:"Local Student",email:"local@werkblick.example",tags:[]}},{upsert:true});'
+            WEAK_BILLING_PASSWORD="${WEAK_BILLING_PASSWORD:-}" python3 "$root/target/scripts/06-ctf-flags.py" g07-local
+        } > "$G07_MONGO_INIT/02-g07-seed.js" ;;
     refresh|serve|ps|logs|down) ;;
     *) echo "Use up, build, run, down, refresh, check, ps or logs" >&2; exit 2 ;;
 esac
@@ -93,6 +107,13 @@ echo "==> Building WorkAdventure dependencies (internet allowed during build onl
 for image in "${missing[@]}"; do
     if [[ "$image" == g07local-synapse:* ]]; then
         docker build -f "$here/Synapse.Dockerfile" -t "$image" synapse
+    elif [[ "$image" == g07local-sidecar:* ]]; then
+        # Identity sidecar reads rules/rules.json; generate it from the tracked
+        # rules.m4 exactly as the sidecar's own Makefile does, then build.
+        m4 "$root/repos/sidecar/rules/rules.m4" > "$root/repos/sidecar/rules/rules.json"
+        docker build -t "$image" "$root/repos/sidecar"
+    elif [[ "$image" == g07local-ctf:* ]]; then
+        docker build -t "$image" "$root/repos/ethical-hacking-ctf"
     else
         docker pull "$image"
     fi

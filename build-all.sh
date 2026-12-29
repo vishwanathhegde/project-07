@@ -62,6 +62,7 @@ build_vms() {
         mkdir -p "$target_dir"
         stage=$(mktemp -d "$target_dir/.packer-XXXXXXXX")
         export PKR_VAR_portal_passwords
+        export PKR_VAR_weak_billing_password="${WEAK_BILLING_PASSWORD:-}"
         PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
             PKR_VAR_output_directory="$stage/output" packer build target/rag.pkr.hcl
         [[ -s "$stage/output/target.qcow2" ]] || die "Packer produced no target image."
