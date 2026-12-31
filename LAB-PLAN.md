@@ -89,7 +89,7 @@ you are in Kali on the lab network — ping / attack the RAG target.
 | Step | Where | Why |
 | --- | --- | --- |
 | `sudo bash fetch-offline.sh` | once, online | downloads ISOs + host tools into `offline/`; copy the whole repo to the lab host |
-| `sudo bash setup-host.sh` | once, lab host | KVM/QEMU/libvirt/Packer/Docker from the bundle; log out/in once |
+| `sudo bash setup-host.sh` | once, lab host | KVM/QEMU/libvirt/Packer/Docker from the bundle; run by `build-all.sh` if needed |
 | `cp lab.env.example lab.env` + set passwords | once | VM credentials (git-ignored) |
 
 ## Decisions

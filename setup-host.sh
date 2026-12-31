@@ -6,7 +6,8 @@
 #
 #   sudo bash setup-host.sh
 #
-# Safe to re-run. Log out and back in afterwards so the new groups apply.
+# Safe to re-run. build-all.sh runs this if the host is not ready and picks up the
+# new groups itself. Log out and back in to use virsh or docker directly.
 set -euo pipefail
 cd "$(dirname "$0")"
 OFF="$PWD/offline"
@@ -74,4 +75,4 @@ usermod -aG libvirt,kvm,docker "$LAB_USER"
 id "$LAB_USER"
 
 echo
-echo "Host ready. Log out and back in (new groups), then: bash build-all.sh"
+echo "Host ready. Next: bash build-all.sh (it picks up the new groups itself)"

@@ -17,7 +17,8 @@ groups. Every step is explained in [HOST-SETUP.md](HOST-SETUP.md).
 
 ```bash
 sudo bash setup-host.sh
-# log out and back in (or reboot) so the new groups apply
+# build-all.sh picks up the new groups itself; log out and back in to use
+# virsh, docker or the commands below directly
 ```
 
 Check the host is ready. Each command should succeed:
@@ -55,8 +56,8 @@ bash build-all.sh run      # offline session
 ```
 
 The single command `bash build-all.sh` also builds missing components before
-starting the session. WorkAdventure opens first. Choose an avatar and wait for
-**Desks ready** after the connectivity test. Press **Space** at a desk and
+starting the session. The link and the browser appear only after **Desks ready**,
+once both VMs and the viewer run. Choose an avatar. Press **Space** at a desk and
 confirm that the Kali screen opens inside the room. Press **Ctrl+C** in the
 launcher terminal to end the session before running standalone tests.
 
@@ -149,7 +150,7 @@ rm -rf output/ ~/.cache/packer/
 | Symptom | Cause / fix |
 |---|---|
 | `/dev/kvm missing` | Turn on VT-x/AMD-V in the BIOS. If the Debian host is virtualized, turn on nested virtualization for it. |
-| `cannot reach qemu:///system` | Your user isn't in the `libvirt` group yet. Log out and back in. |
+| `cannot reach qemu:///system` | This terminal doesn't have the `libvirt` group yet. `build-all.sh` handles this itself; for other commands, log out and back in. |
 | Packer waits at `Waiting for SSH` for a long time | Watch the installer over VNC (step 2). Usually a mirror or network problem on the host. |
 | Packer's boot command types into nothing | The host is slow. Raise `boot_wait` in the `.pkr.hcl`, e.g. `"15s"`. |
 | ISO download 404 | The mirror moved the file. Override it: `packer build -var 'iso_urls=["<url>"]' -var 'iso_checksum=sha256:<hash>' ...` |

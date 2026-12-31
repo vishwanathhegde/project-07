@@ -24,7 +24,9 @@
     <console type="pty"/>
     <!-- A VGA device is required: without any video device the guests hang
          at 100% CPU during early boot. VNC is local-only, for watching. -->
-    <video><model type="vga"/></video>
+    <!-- Boot at the size Kali's autostart sets. Changing it while the desktop
+         loads can leave the wallpaper drawn for the smaller screen. -->
+    <video><model type="vga"><resolution x="1920" y="1080"/></model></video>
     <graphics type="vnc" listen="127.0.0.1"/>
   </devices>
 </domain>

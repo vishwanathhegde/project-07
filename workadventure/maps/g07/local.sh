@@ -103,6 +103,14 @@ if [[ "$mode" == run || ( "$mode" == prepare && -f .g07-built ) ]]; then
     exit 1
 fi
 
+# The course Dockerfiles end in an empty "scratch" stage that receives /etc/passwd
+# but not /etc/group, so "COPY --chown=user:group" cannot find the group. Add that
+# file while building and leave the reused repos/ sources unchanged.
+build_course_image() {   # build_course_image <image> <directory>
+    sed 's@^COPY --from=golang-builder /etc/passwd /etc/passwd@&\nCOPY --from=golang-builder /etc/group /etc/group@' \
+        "$2/Dockerfile" | docker build -f - -t "$1" "$2"
+}
+
 echo "==> Building WorkAdventure dependencies (internet allowed during build only)"
 for image in "${missing[@]}"; do
     if [[ "$image" == g07local-synapse:* ]]; then
@@ -111,9 +119,9 @@ for image in "${missing[@]}"; do
         # Identity sidecar reads rules/rules.json; generate it from the tracked
         # rules.m4 exactly as the sidecar's own Makefile does, then build.
         m4 "$root/repos/sidecar/rules/rules.m4" > "$root/repos/sidecar/rules/rules.json"
-        docker build -t "$image" "$root/repos/sidecar"
+        build_course_image "$image" "$root/repos/sidecar"
     elif [[ "$image" == g07local-ctf:* ]]; then
-        docker build -t "$image" "$root/repos/ethical-hacking-ctf"
+        build_course_image "$image" "$root/repos/ethical-hacking-ctf"
     else
         docker pull "$image"
     fi

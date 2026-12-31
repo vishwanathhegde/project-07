@@ -64,7 +64,7 @@ The target provisions a separate instructor administrator and disables public si
 
 ```bash
 sudo bash fetch-offline.sh   # ONCE, on an online Debian 13 machine
-sudo bash setup-host.sh      # offline: QEMU/KVM, libvirt, Packer from the bundle; then log out/in
+sudo bash setup-host.sh      # offline: QEMU/KVM, libvirt, Packer from the bundle (build-all.sh runs it if needed)
 test -e lab.env || cp lab.env.example lab.env   # set the VM users/passwords (git-ignored, never committed)
 bash build-all.sh            # build missing components, then start the foreground session
 ```
@@ -72,8 +72,8 @@ bash build-all.sh            # build missing components, then start the foregrou
 On Debian or in the Debian13 WSL terminal, run from the project directory
 (`cd ~/project-07` for the WSL copy). Keep the terminal open. The launcher
 prints the [G07 room link](http://play.workadventure.localhost/_/global/maps.workadventure.localhost/g07/map.tmj)
-and tries to open it when the room responds. Choose an avatar. Sign-in, chat
-and camera setup are off by default. After **Desks ready**, walk to a desk
+and tries to open it once the room, both VMs and the desk viewer are ready. Choose an avatar. Sign-in, chat
+and camera setup are off by default. Walk to a desk
 and press **Space** to open Kali inside WorkAdventure.
 
 Press **Ctrl+C** in that terminal to stop WorkAdventure, the viewer and both

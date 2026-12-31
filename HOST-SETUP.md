@@ -31,7 +31,7 @@ sudo bash fetch-offline.sh
 #    virtual-machines/offline/, to the lab machine (USB disk, network share, ...).
 
 # 3. On the lab machine:
-sudo bash setup-host.sh          # offline; then log out and back in (new groups)
+sudo bash setup-host.sh          # offline; build-all.sh runs this itself if the host is not ready
 bash build-all.sh                # needs internet for the target build; ends with RESULT: PASS
 ```
 

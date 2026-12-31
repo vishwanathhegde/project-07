@@ -19,6 +19,40 @@ url="$play/_/global/maps.workadventure.localhost/g07/map.tmj"
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "Missing $1. Check setup-host.sh."; }
 
+# Prepare the host when needed. Only auto and build may install; run, room and
+# evaluation promise not to. setup-host.sh works offline from the local bundle.
+lab_user=$(id -un)
+has_group() { [[ " $1 " == *" $2 "* ]]; }   # has_group "<group list>" <group>
+host_gap() {
+    local cmd
+    for cmd in virsh qemu-system-x86_64 qemu-img python3 docker; do
+        command -v "$cmd" >/dev/null || { echo "$cmd is not installed"; return; }
+    done
+    [[ -e /dev/kvm ]] || { echo "/dev/kvm is missing"; return; }
+    [[ -w /dev/kvm ]] || has_group "$(id -nG "$lab_user")" kvm ||
+        echo "$lab_user is not in the kvm group"
+}
+if [[ "$mode" == auto || "$mode" == build ]]; then
+    gap=$(host_gap)
+    if [[ -n "$gap" ]]; then
+        echo "==> Host not ready ($gap). Running setup-host.sh; sudo may ask for your password."
+        sudo bash setup-host.sh || die "Host setup failed. See the message above."
+    fi
+fi
+
+# A login keeps the groups it started with, so groups added by setup-host.sh are
+# missing until the next login. Restart once through sudo as the same user, which
+# reloads every group and needs no password. G07_REGROUPED prevents a loop.
+if (( EUID != 0 )) && [[ -z ${G07_REGROUPED:-} ]]; then
+    for g in kvm libvirt docker; do
+        if has_group "$(id -nG "$lab_user")" "$g" && ! has_group "$(id -nG)" "$g"; then
+            echo "==> Applying your new groups to this session"
+            exec sudo -E -u "$lab_user" -- env G07_REGROUPED=1 "PATH=$PATH" bash "$PWD/build-all.sh" "$@"
+        fi
+    done
+fi
+unset G07_REGROUPED
+
 # Only one session may own the shared Compose project and transient domains.
 mkdir -p "$HOME/.local/share/g07"
 exec 9>"$HOME/.local/share/g07/lab.lock"
@@ -85,7 +119,8 @@ build_vms() {
 
 if [[ "$mode" != room ]]; then
     for cmd in virsh qemu-system-x86_64 qemu-img python3; do need "$cmd"; done
-    [[ -w /dev/kvm ]] || die "KVM unavailable. Check /dev/kvm and your kvm group."
+    [[ -e /dev/kvm ]] || die "/dev/kvm is missing. Run sudo bash setup-host.sh and check VT-x/AMD-V."
+    [[ -w /dev/kvm ]] || die "No access to /dev/kvm. Run sudo bash setup-host.sh to join the kvm group."
     virsh -c qemu:///system uri >/dev/null || die "Cannot connect to libvirt."
     if [[ "$mode" == evaluation ]]; then
         [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Build clean images first with bash build-all.sh build."
@@ -176,14 +211,10 @@ until ready; do
     (( SECONDS < deadline )) || die "G07 did not become ready. Check the Compose logs above."
     sleep 2
 done
-echo
-echo "  WorkAdventure is ready. Press Ctrl+C here to stop."
-echo "  $url"
-echo
-open_room || echo "Open the link above in your browser."
-
 if [[ "$mode" != room ]]; then
-    echo "==> Starting the isolated lab. Wait for 'Desks ready' before pressing SPACE."
+    # The link appears only at the end, so nobody meets a desk without Kali.
+    echo "==> WorkAdventure is up. Starting the VMs; the link opens when the desks are ready."
+    echo "    The first start after a build also copies both VM images. This takes a while."
     bash network/setup-network.sh
     KEEP=1 bash network/test-connectivity.sh
     bash network/portal-session.sh || echo "Warning: could not update cached portal session settings." >&2
@@ -200,8 +231,16 @@ if [[ "$mode" != room ]]; then
         (( SECONDS < deadline )) || die "Desk viewer did not start."
         sleep 1
     done
-    echo "  Desks ready. Walk to a desk and press SPACE to open Kali."
-    echo "  $url"
+    ready || die "WorkAdventure stopped responding while the VMs started. Check the logs above."
 fi
-echo "  Press Ctrl+C to stop."
+echo
+if [[ "$mode" == room ]]; then
+    echo "  WorkAdventure is ready."
+else
+    echo "  Desks ready. Walk to a desk and press SPACE to open Kali."
+fi
+echo "  $url"
+echo "  Press Ctrl+C here to stop."
+echo
+open_room || echo "Open the link above in your browser."
 wait -n "$compose_pid" ${viewer_pid:+"$viewer_pid"}
