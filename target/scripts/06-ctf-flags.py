@@ -10,11 +10,11 @@ collection as ``<type>-<input>`` and shows it once that string is in a user's
 ``virtual-machines/generate_queries.py``, which registers the Kali/exam flags the
 same way, so G07 flags are claimed through the same ``/ctf/`` page.
 
-Secrets (the weak service-account password) are read from the environment
-(``lab.env``), never hardcoded here. Run on the admin host that holds the
+The recovered password is a deterministic lab default (override with
+``CRACKABLE_PASSWORD``). Run on the admin host that holds the
 ``workadventure`` MongoDB:
 
-    WEAK_BILLING_PASSWORD=... python3 target/scripts/06-ctf-flags.py <uuid> [<uuid> ...] > ex1-flags.js
+    python3 target/scripts/06-ctf-flags.py <uuid> [<uuid> ...] > ex1-flags.js
     mongosh workadventure ex1-flags.js      # or paste into mongosh
 
 Each <uuid> is a student's WorkAdventure account UUID (the same id the exam flags
@@ -30,17 +30,17 @@ TYPE = "suasploitable"   # the scoreboard category these appear under
 def exercise1_flags():
     """(value, description) pairs a student redeems in Exercise 1.
 
-    Network and ports are fixed, non-secret facts of the lab. The weak password
-    is supplied through the environment (lab.env) so no secret lives in source.
+    Network and ports are fixed, non-secret facts of the lab. The recovered
+    account password is a deterministic lab default (override with the
+    CRACKABLE_PASSWORD environment variable).
     """
     flags = [
         ("10.10.10.0/24", "Ex1: isolated lab network (CIDR)"),
         ("8077", "Ex1: Werkblick support portal port"),
         ("8080", "Ex1: Werkblick support assistant port"),
     ]
-    weak_pw = os.environ.get("WEAK_BILLING_PASSWORD")
-    if weak_pw:
-        flags.append((weak_pw, "Ex1: recovered weak service-account password"))
+    cracked_pw = os.environ.get("CRACKABLE_PASSWORD", "Alice-Lab-2026!")
+    flags.append((cracked_pw, "Ex1: recovered account password (cracked at the portal login)"))
     return flags
 
 
@@ -57,8 +57,6 @@ def main(uuids):
     for uuid in uuids:
         print(f'db.users.updateOne({{"uuid": {json.dumps(uuid)}}}, '
               f'{{ $addToSet: {{ "availableFlags": {{ $each: {json.dumps(available)} }} }} }});')
-    if not os.environ.get("WEAK_BILLING_PASSWORD"):
-        print("// NOTE: WEAK_BILLING_PASSWORD unset -> password flag omitted.", file=sys.stderr)
 
 
 if __name__ == "__main__":

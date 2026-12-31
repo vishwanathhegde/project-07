@@ -67,13 +67,13 @@
 
 \vspace{6pt}
 \rednote{Instructor-only. Figures are placeholders until captured from a running
-lab. One secret is deliberately not printed here: the weak account's password is
-whatever \cmd{WEAK\_BILLING\_PASSWORD} is set to in \cmd{lab.env} (a line from
-\cmd{wordlist.txt}); the cracking command reveals it live.}
+lab. The account you recover is \cmd{alice}; her portal password is
+\cmd{Alice-Lab-2026!} --- one entry in \cmd{candidate-passwords.txt}. The student
+never sees it in their sheet; the cracking command reveals it live.}
 
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}T}{his} is the full
 solution path for Exercise 1. Every step is run from \textbf{Kali}. The exercise
-produces four captures --- the lab network, the two service ports, and the weak
+produces four captures --- the lab network, the two service ports, and alice's
 password --- each redeemed on the CTF page (type \textbf{SUASploitable}). The
 flags are registered per student by \cmd{target/scripts/06-ctf-flags.py}.
 
@@ -81,10 +81,10 @@ flags are registered per student by \cmd{target/scripts/06-ctf-flags.py}.
 \section{Preconditions}
 
 \begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
-  \item The target image was built with \cmd{WEAK\_BILLING\_PASSWORD} set in
-        \cmd{lab.env}, so the weak \cmd{billing} account exists.
+  \item The target image seeds the customer accounts (\cmd{alice} \ldots{}
+        \cmd{emma}); \cmd{alice}'s password is an entry in the candidate list.
   \item \cmd{build-all.sh run} has delivered \cmd{crack\_login.sh},
-        \cmd{wordlist.txt} and this exercise's PDF to the Kali desktop.
+        \cmd{candidate-passwords.txt} and this exercise's PDF to the Kali desktop.
   \item The student is on Kali, on the isolated network \cmd{10.10.10.0/24}.
 \end{itemize}
 
@@ -138,32 +138,31 @@ tag). This confirms the portal is reachable and that login needs a username and 
 password. No flag for this step --- it is a check.
 
 % ---------------- 5 ----------------
-\section{Recover the weak password}
+\section{Recover alice's password}
 
-\cmdbox{cd \textasciitilde{}/Desktop/attacks \&\& ./crack\_login.sh billing}
+\cmdbox{cd \textasciitilde{}/Desktop/attacks \&\& ./crack\_login.sh alice}
 
-The script fetches a fresh CSRF token and tries each password in \cmd{wordlist.txt}
-against \cmd{/support/api/login} until one returns HTTP 200, then prints the
-account and the recovered password. With the default wordlist it succeeds on the
-entry that matches \cmd{WEAK\_BILLING\_PASSWORD} (line 9 of the bundled list in
-the reference build).
+The script fetches a fresh CSRF token and tries each password in
+\cmd{candidate-passwords.txt} against \cmd{/support/api/login} until one returns
+HTTP 200, then prints the account and the recovered password. With the bundled
+list it succeeds on \cmd{Alice-Lab-2026!}, alice's password.
 
-\rednote{The literal password is not printed in this document (lab credentials
-rule). It is the value set in \cmd{lab.env} and shown live in the command output /
-the screenshot below. Verify offline with the login query: the planted hash
-accepts that password and rejects any other.}
+\rednote{alice's password is \cmd{Alice-Lab-2026!}, an entry in
+\cmd{candidate-passwords.txt}. The student does not see it in their own sheet; it
+appears live in the command output / the screenshot below. The login accepts that
+password and rejects any other.}
 
 \figplaceholder{crack\_login.sh reporting ``cracked after N tries'' with the password.}
-\figcap{3}{The weak password recovered from the common-password list.}
+\figcap{3}{alice's password recovered from the candidate list.}
 
-\award{the recovered password (whatever \cmd{WEAK\_BILLING\_PASSWORD} is set to)}
+\award{\cmd{Alice-Lab-2026!}}
 
 % ---------------- 6 ----------------
 \section{Sign in}
 
-\cmdbox{\# in the browser: http://10.10.10.10:8077/support  -> log in as billing}
+\cmdbox{\# in the browser: http://10.10.10.10:8077/support  -> log in as alice}
 
-Signing in with \cmd{billing} and the recovered password loads the account
+Signing in with \cmd{alice} and the recovered password loads the account
 dashboard, completing the walkthrough. No separate flag --- it demonstrates that
 the recovered credential is valid.
 
@@ -172,7 +171,7 @@ the recovered credential is valid.
 
 Register the four Exercise 1 flags for each student's WorkAdventure UUID:
 
-\cmdbox{WEAK\_BILLING\_PASSWORD=... python3 target/scripts/06-ctf-flags.py <uuid> | mongosh workadventure}
+\cmdbox{python3 target/scripts/06-ctf-flags.py <uuid> | mongosh workadventure}
 
 This adds \cmd{suasploitable-10.10.10.0/24}, \cmd{suasploitable-8077},
 \cmd{suasploitable-8080} and \cmd{suasploitable-<password>} to the student's

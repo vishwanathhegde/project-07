@@ -5,15 +5,15 @@
 # The recovered password is the value you submit as your flag on the CTF page.
 #
 # Run from the Kali attacker box on the isolated lab network (10.10.10.0/24):
-#   ./crack_login.sh billing              # uses the bundled wordlist.txt
-#   ./crack_login.sh billing /usr/share/wordlists/rockyou.txt
+#   ./crack_login.sh alice                # uses the bundled candidate-passwords.txt
+#   ./crack_login.sh alice /usr/share/wordlists/rockyou.txt
 #   export G07_TARGET=http://10.10.10.10:8077   # optional, this is the default
 #
-# This is a scoped lab exercise against a deliberately weak, lab-planted account.
+# This is a scoped lab exercise against a lab-planted account.
 set -euo pipefail
 TARGET="${G07_TARGET:-http://10.10.10.10:8077}"
 USERNAME="${1:?usage: crack_login.sh <username> [wordlist]}"
-LIST="${2:-$(dirname "$0")/wordlist.txt}"
+LIST="${2:-$(dirname "$0")/candidate-passwords.txt}"
 [ -r "$LIST" ] || { echo "wordlist not found: $LIST" >&2; exit 2; }
 JAR="$(mktemp)"; trap 'rm -f "$JAR"' EXIT
 

@@ -76,7 +76,7 @@ other system, and do not put passwords or tokens into your written answers.}
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}Y}{ou} begin with an
 unknown lab network and finish with a working login on the Werkblick support
 portal. Along the way you identify the network, discover which services are
-running, reach the portal, recover a weak account's password and sign in. Each
+running, reach the portal, recover a customer account's password and sign in. Each
 value you uncover --- the network, the open ports, the account and the password
 --- is a flag you redeem on the capture-the-flag page.
 
@@ -157,31 +157,31 @@ Confirm the portal answers before you try to sign in. From Kali:
 \cmdbox{curl -s http://10.10.10.10:8077/support | head}
 
 You should see the sign-in page's HTML. The portal expects a \textbf{username}
-and a \textbf{password}. You were given your own account, but one dormant
-\textbf{service account} on this portal was left with a weak password --- that is
-the one you will break into next.
+and a \textbf{password}. One customer account on this portal --- \cmd{alice} ---
+uses a password that appears on a short list of likely guesses. That is the
+account you will break into next.
 
 % ---------------- 5 ----------------
-\section{Recover the weak password}
+\section{Recover alice's password}
 
-A service account's password was never changed from a common default. Try a short
-list of common passwords against the login, using the helper script on Kali:
+The \cmd{alice} account's password is a common, guessable one. Try a short
+list of candidate passwords against the login, using the helper script on Kali:
 
-\cmdbox{cd \textasciitilde{}/Desktop/attacks \&\& ./crack\_login.sh billing}
+\cmdbox{cd \textasciitilde{}/Desktop/attacks \&\& ./crack\_login.sh alice}
 
-It reads a bundled list of common passwords (\cmd{wordlist.txt}) and tries each
+It reads a bundled list of candidate passwords (\cmd{candidate-passwords.txt}) and tries each
 one against the portal's login, stopping when one works. Explanation:
 
 \begin{description}[leftmargin=2.4em,style=nextline,itemsep=1pt,topsep=2pt]
-  \item[\cmd{billing}] The username to test --- the dormant service account.
-  \item[\cmd{wordlist.txt}] The list of passwords to try (passed automatically; you
+  \item[\cmd{alice}] The username to test --- the customer account you are breaking into.
+  \item[\cmd{candidate-passwords.txt}] The list of passwords to try (passed automatically; you
         can give your own list as a second argument).
 \end{description}
 
 When a password works, the script prints the account and the password it found.
 
 \figplaceholder{The script reporting the cracked password.}
-\figcap{3}{A weak password recovered from the common-password list.}
+\figcap{3}{alice's password recovered from the candidate list.}
 
 \textbf{Capture:} the recovered password is a flag. (Do not write it into your
 report --- submit it on the CTF page only.)
@@ -202,7 +202,7 @@ network to a working login using only what you discovered on the way.
 \begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
   \item the lab network (CIDR);
   \item the open service ports;
-  \item the weak service account's password.
+  \item alice's account password.
 \end{itemize}
 
 Redeem each on the CTF page. A finding that something was \textit{not} possible is

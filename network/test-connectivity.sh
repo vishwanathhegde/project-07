@@ -221,12 +221,12 @@ $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
 # agent (offline: nothing is downloaded). No Werkblick browser icon - the
 # exercises work from the Kali terminal.
 crack_b64=$(base64 -w0 "$ROOT/target/attacks/crack_login.sh")
-words_b64=$(base64 -w0 "$ROOT/target/attacks/wordlist.txt")
+words_b64=$(base64 -w0 "$ROOT/target/attacks/candidate-passwords.txt")
 kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
     mkdir -p /home/laboratory/Desktop/attacks
     cd /home/laboratory/Desktop/attacks
     printf %s '$crack_b64' | base64 -d > crack_login.sh
-    printf %s '$words_b64' | base64 -d > wordlist.txt
+    printf %s '$words_b64' | base64 -d > candidate-passwords.txt
     chmod 755 crack_login.sh
 " || log 'Warning: could not deliver the Exercise 1 attack tooling to Kali'
 
@@ -235,7 +235,7 @@ kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
 ex1_pdf="$ROOT/G07-Exercise-01-Student.pdf"
 if [[ -r "$ex1_pdf" ]]; then
     kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec ': > /home/laboratory/Desktop/.ex1.b64' || true
-    while IFS= read -r chunk; do
+    while IFS= read -r chunk || [[ -n "$chunk" ]]; do
         kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec \
             "printf %s '$chunk' >> /home/laboratory/Desktop/.ex1.b64"
     done < <(base64 -w0 "$ex1_pdf" | fold -w 40000)

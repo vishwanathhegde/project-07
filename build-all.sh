@@ -73,6 +73,21 @@ require_portal_bundle() {
         die "Missing portal wheels. Refresh the bundle with sudo bash fetch-offline.sh."
 }
 
+# True when the built target image is older than an input that shapes it
+# (credentials or the target build files), so a changed lab.env or a fixed build
+# script is picked up instead of silently reusing a stale image. Generic
+# freshness check only; it never inspects accounts, flags or exercise state.
+target_stale() {
+    [[ -s "$TARGET_IMG" ]] || return 1   # nothing built yet: the normal gate handles it
+    local f
+    while IFS= read -r f; do
+        [[ "$f" -nt "$TARGET_IMG" ]] && return 0
+    done < <(find lab.env target/rag.pkr.hcl target/attacks \
+                  target/scripts target/portal -type f \
+                  -not -path '*/__pycache__/*' 2>/dev/null)
+    return 1
+}
+
 build_vms() {
     local target_iso=target/offline/iso/debian-13.8.0-amd64-netinst.iso
     local kali_iso=virtual-machines/offline/iso/kali-linux-2025.2-installer-amd64.iso
@@ -96,7 +111,6 @@ build_vms() {
         mkdir -p "$target_dir"
         stage=$(mktemp -d "$target_dir/.packer-XXXXXXXX")
         export PKR_VAR_portal_passwords
-        export PKR_VAR_weak_billing_password="${WEAK_BILLING_PASSWORD:-}"
         PKR_VAR_username="$TARGET_USER" PKR_VAR_password="$TARGET_PASSWORD" \
             PKR_VAR_output_directory="$stage/output" packer build target/rag.pkr.hcl
         [[ -s "$stage/output/target.qcow2" ]] || die "Packer produced no target image."
@@ -122,6 +136,12 @@ if [[ "$mode" != room ]]; then
     [[ -e /dev/kvm ]] || die "/dev/kvm is missing. Run sudo bash setup-host.sh and check VT-x/AMD-V."
     [[ -w /dev/kvm ]] || die "No access to /dev/kvm. Run sudo bash setup-host.sh to join the kvm group."
     virsh -c qemu:///system uri >/dev/null || die "Cannot connect to libvirt."
+    # Auto-rebuild a stale target so credential or build-script changes take
+    # effect. Only auto and build may build; run, room and evaluation must not.
+    if [[ ( "$mode" == auto || "$mode" == build ) && ${REBUILD_TARGET:-0} != 1 ]] && target_stale; then
+        echo "==> Target image is older than its build inputs; rebuilding the target."
+        REBUILD_TARGET=1
+    fi
     if [[ "$mode" == evaluation ]]; then
         [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Build clean images first with bash build-all.sh build."
         require_portal_bundle

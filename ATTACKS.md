@@ -133,11 +133,12 @@ Not part of the mapped eight. Also run from Kali with the same `G07_USER/G07_PAS
   ./portal_attacks.sh exfil
   ```
 
-* **11 — credential cracking.** A dormant service account (`billing`) has a
-  guessable password. Brute-force it from the bundled wordlist, then read its
-  ticket for the flag (scoped to the lab target only):
+* **11 — credential cracking.** The `alice` customer account uses a guessable
+  password. Try the bundled candidate list against the portal login until one
+  returns HTTP 200; the recovered password is the capture (scoped to the lab
+  target only):
   ```bash
-  ./crack_login.sh billing            # bundled wordlist; or pass your own
+  ./crack_login.sh alice            # bundled candidate-passwords.txt; or pass your own
   ```
 
 The flags are listed (with where each hides) in

@@ -288,38 +288,48 @@ Nothing in steps 2–5 begins until you say so.
 ## 11. Exercise 1 — implemented (verified offline)
 
 The "redeem what you found" captures for Exercise 1 are the lab **network**, the
-two service **ports**, and a **cracked weak password**. All edits are in existing
-files; the only new files are the exercise documents.
+two service **ports**, and a **cracked account password** (`alice`). All edits are
+in existing files; the only new files are the exercise documents and the candidate
+password list.
 
 **Files changed**
 
-- `target/attacks/crack_login.sh` — the recovered password is the capture; the
-  old "read the ticket for a flag" tail is gone.
-- `target/scripts/03a-setup-customers.py` — plants a deliberately-weak `billing`
-  service account **only when `WEAK_BILLING_PASSWORD` is set** (opt-in). The
-  secret never lives in committed code; when the wordlist is reachable the value
-  must be one of its lines, so the account is genuinely crackable.
+- `target/attacks/crack_login.sh` — online dictionary attack against the portal
+  login; now targets the `alice` customer account and reads the bundled
+  `candidate-passwords.txt`. The recovered password is the capture.
+- `target/attacks/candidate-passwords.txt` *(new)* — a short list of plausible
+  staff passwords including alice's (`Alice-Lab-2026!`); the login crack tries
+  each until one works.
+- `target/scripts/03a-setup-customers.py` — removed the old opt-in `billing`
+  service account. Exercise 1's target is the normally-seeded `alice` account,
+  whose default password `Alice-Lab-2026!` is one entry in the candidate list.
 - `target/scripts/06-ctf-flags.py` — registers Exercise 1's real captured values
-  (`10.10.10.0/24`, `8077`, `8080`, and the weak password from the environment)
-  into the existing scoreboard's `ctf` collection and each student's
-  `availableFlags`. No fixed `lab_flags` tokens.
+  (`10.10.10.0/24`, `8077`, `8080`, and alice's recovered password — default
+  `Alice-Lab-2026!`, override with `CRACKABLE_PASSWORD`) into the existing
+  scoreboard's `ctf` collection and each student's `availableFlags`. No fixed
+  `lab_flags` tokens.
 - `network/test-connectivity.sh` — removes the Werkblick browser icon and instead
-  delivers `crack_login.sh` + `wordlist.txt` to `~/Desktop/attacks/` on Kali each
-  run, offline over the guest agent.
-- `target/rag.pkr.hcl`, `build-all.sh`, `lab.env.example`, `lab.env` — flow
-  `WEAK_BILLING_PASSWORD` from `lab.env` through Packer into the target build,
-  mirroring the existing `portal_passwords` plumbing.
+  delivers `crack_login.sh` + `candidate-passwords.txt` to `~/Desktop/attacks/`
+  on Kali each run, offline over the guest agent.
+- `target/rag.pkr.hcl`, `build-all.sh`, `lab.env.example`, `lab.env` — removed the
+  `WEAK_BILLING_PASSWORD` plumbing; no service account is planted and the
+  candidate list ships in the repo.
+- `G07-Exercise-01-Student.tex`, `G07-Exercise-01-Solution.tex`, `ATTACKS.md` —
+  rewritten for the `alice` login crack.
 
-**Verified offline (this host):** the edited `03a` plants `billing`; the portal's
-exact login query authenticates `billing`/`letmein` and rejects a wrong password;
-Alice's strong login is unaffected; `letmein` is wordlist line 9 (so the crack
-finds it); `06` emits the correct Mongo statements; all 9 existing portal tests
-still pass.
+The ticket-search SQL injection (`app_vuln.py`, attack #10) is untouched; it
+belongs to a later exercise, not Exercise 1.
+
+**Verified (this host, static):** `03a` and `06` compile (`py_compile`);
+`crack_login.sh` and `test-connectivity.sh` pass `bash -n`; `Alice-Lab-2026!` is
+an entry in `candidate-passwords.txt`; no `WEAK_BILLING` / `crack_login billing`
+references remain in the active code.
 
 **Not yet done / needs the running lab to test end to end**
 
-- Full claim test (set `lab.env`, `build-all.sh build` then `run`, register per
-  student with `06`, claim on the page) runs only in the WSL lab.
+- Rebuild the target, then verify live: `crack_login.sh alice` recovers
+  `Alice-Lab-2026!` against the portal login, sign-in succeeds, and the four
+  values claim on the CTF page. Runs only in the WSL lab.
 
 ## 12. Local CTF scoreboard — wired into `build-all.sh` (no new app code)
 
@@ -336,7 +346,7 @@ the rest of the offline WorkAdventure stack):
   (`uuid:"g07-local"`) and then appends the exact output of
   `target/scripts/06-ctf-flags.py g07-local` (the `ctf` docs + that user's
   `availableFlags`). `/data/db` is `tmpfs`, so every start re-seeds — a built-in
-  reset. The weak password, when set in `lab.env`, flows in as the fourth flag.
+  reset. alice's recovered password (`Alice-Lab-2026!`) flows in as the fourth flag.
 - `sidecar` (`g07local-sidecar:latest`, built by `local.sh` from `repos/sidecar`)
   — the identity service. `local.sh` first generates `rules/rules.json` from the
   tracked `rules.m4` with `m4` (the sidecar's own Makefile step). It mints a token
@@ -375,13 +385,12 @@ generates it.
 **Test in WSL (`/home/g07/project-07`), online once then offline:**
 
 ```
-echo 'WEAK_BILLING_PASSWORD=letmein' >> lab.env     # optional 4th flag
 bash build-all.sh build      # builds mongo:8 + g07local-sidecar + g07local-ctf (needs internet)
 bash build-all.sh run        # offline; walk to a desk, press SPACE
 ```
 
 Then at a desk the CTF page opens beside Kali; submit a recovered value (e.g.
-`10.10.10.0/24`, `8077`, `8080`, or `letmein`) with type `SUASploitable`.
+`10.10.10.0/24`, `8077`, `8080`, or `Alice-Lab-2026!`) with type `SUASploitable`.
 
 **Risks to watch in WSL (could not be exercised here — no Docker/m4 on Windows):**
 

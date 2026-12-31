@@ -39,7 +39,7 @@ case "$mode" in
         {
             echo 'db = db.getSiblingDB("workadventure");'
             echo 'db.users.updateOne({uuid:"g07-local"},{$setOnInsert:{uuid:"g07-local",name:"Local Student",email:"local@werkblick.example",tags:[]}},{upsert:true});'
-            WEAK_BILLING_PASSWORD="${WEAK_BILLING_PASSWORD:-}" python3 "$root/target/scripts/06-ctf-flags.py" g07-local
+            python3 "$root/target/scripts/06-ctf-flags.py" g07-local
         } > "$G07_MONGO_INIT/02-g07-seed.js" ;;
     refresh|serve|ps|logs|down) ;;
     *) echo "Use up, build, run, down, refresh, check, ps or logs" >&2; exit 2 ;;
