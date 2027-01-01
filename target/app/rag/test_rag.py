@@ -13,7 +13,7 @@ import index_worker as worker
 from provision import link
 from retrieval import respond, search
 
-setup = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/03a-setup-customers.py"))
+setup = runpy.run_path(str(Path(__file__).resolve().parents[2] / "provision/setup-customers.py"))
 
 
 class Store:

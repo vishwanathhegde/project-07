@@ -2,12 +2,12 @@
 # stack baked in: Docker, CPU-only Ollama, Open WebUI 0.8.12, ChromaDB, SQLite.
 #
 # Two phases:
-#   1. OS install: only from the local ISO in target/offline/iso/
+#   1. OS install: only from the local ISO in offline/iso/
 #      (downloaded once by fetch-offline.sh), no mirror.
-#   2. RAG provisioning (NEEDS INTERNET on the build host): scripts/01-03
-#      download every runtime artifact (images, models, wheels) into the
-#      image, start the stack and seed the tickets. After this the VM never
-#      needs a network again.
+#   2. RAG provisioning (NEEDS INTERNET on the build host): the provision/
+#      scripts download every runtime artifact (images, models, wheels) into
+#      the image, start the stack and seed the tickets. After this the VM
+#      never needs a network again.
 #
 # Build network: Packer's built-in QEMU user-mode NAT. It serves the preseed,
 #                carries Packer's SSH login, and gives the VM outbound
@@ -59,7 +59,7 @@ variable "portal_passwords" {
 }
 
 source "qemu" "target" {
-  iso_url      = "${path.root}/offline/iso/${var.iso_file}"
+  iso_url      = "${path.root}/../offline/iso/${var.iso_file}"
   iso_checksum = var.iso_checksum
 
   output_directory = var.output_directory != "" ? var.output_directory : "${path.root}/output"
@@ -115,74 +115,84 @@ build {
     ]
   }
 
-  # RAG stack: copy scripts/ into the VM, then run 01 -> 02 -> 03 as root.
-  # 01 is the only step that downloads; 02 and 03 already run offline.
+  # RAG stack: stage the app + provisioning into the VM, then run the pipeline
+  # as root. install-docker is the only step that downloads; the rest run
+  # offline. The VM staging layout (/tmp/werkblick/{scripts,rag,portal}) is
+  # kept constant, so the deploy scripts' own paths are unaffected by the repo
+  # layout.
   provisioner "shell" {
     inline = ["mkdir -m 700 /tmp/werkblick && mkdir -p /tmp/werkblick/scripts /tmp/werkblick/rag /tmp/werkblick/portal/static /tmp/werkblick/portal/templates /tmp/werkblick/offline/portal"]
   }
 
   provisioner "file" {
-    source      = "${path.root}/rag/"
+    source      = "${path.root}/app/rag/"
     destination = "/tmp/werkblick/rag"
   }
 
+  # lab_flags.py lives in target/flags/ now; stage it into the rag dir so the
+  # RAG deploy installs it exactly as before.
   provisioner "file" {
-    source      = "${path.root}/scripts/01-install-docker.sh"
-    destination = "/tmp/werkblick/scripts/01-install-docker.sh"
+    source      = "${path.root}/flags/lab_flags.py"
+    destination = "/tmp/werkblick/rag/lab_flags.py"
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/02-deploy-openwebui.sh"
-    destination = "/tmp/werkblick/scripts/02-deploy-openwebui.sh"
+    source      = "${path.root}/provision/install-docker.sh"
+    destination = "/tmp/werkblick/scripts/install-docker.sh"
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/03-seed-tickets.py"
-    destination = "/tmp/werkblick/scripts/03-seed-tickets.py"
+    source      = "${path.root}/provision/deploy-openwebui.sh"
+    destination = "/tmp/werkblick/scripts/deploy-openwebui.sh"
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/03a-setup-customers.py"
-    destination = "/tmp/werkblick/scripts/03a-setup-customers.py"
+    source      = "${path.root}/provision/seed-tickets.py"
+    destination = "/tmp/werkblick/scripts/seed-tickets.py"
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/03b-deploy-portal.sh"
-    destination = "/tmp/werkblick/scripts/03b-deploy-portal.sh"
+    source      = "${path.root}/provision/setup-customers.py"
+    destination = "/tmp/werkblick/scripts/setup-customers.py"
   }
 
   provisioner "file" {
-    source      = "${path.root}/scripts/03c-deploy-rag.sh"
-    destination = "/tmp/werkblick/scripts/03c-deploy-rag.sh"
+    source      = "${path.root}/provision/deploy-portal.sh"
+    destination = "/tmp/werkblick/scripts/deploy-portal.sh"
   }
 
   provisioner "file" {
-    source      = "${path.root}/portal/app.py"
+    source      = "${path.root}/provision/deploy-rag.sh"
+    destination = "/tmp/werkblick/scripts/deploy-rag.sh"
+  }
+
+  provisioner "file" {
+    source      = "${path.root}/app/portal/app.py"
     destination = "/tmp/werkblick/portal/app.py"
   }
 
   provisioner "file" {
-    source      = "${path.root}/portal/requirements.txt"
+    source      = "${path.root}/app/portal/requirements.txt"
     destination = "/tmp/werkblick/portal/requirements.txt"
   }
 
   provisioner "file" {
-    source      = "${path.root}/portal/werkblick-portal.service"
+    source      = "${path.root}/app/portal/werkblick-portal.service"
     destination = "/tmp/werkblick/portal/werkblick-portal.service"
   }
 
   provisioner "file" {
-    source      = "${path.root}/portal/static/"
+    source      = "${path.root}/app/portal/static/"
     destination = "/tmp/werkblick/portal/static"
   }
 
   provisioner "file" {
-    source      = "${path.root}/portal/templates/"
+    source      = "${path.root}/app/portal/templates/"
     destination = "/tmp/werkblick/portal/templates"
   }
 
   provisioner "file" {
-    source      = "${path.root}/offline/portal/"
+    source      = "${path.root}/../offline/portal/"
     destination = "/tmp/werkblick/offline/portal"
   }
 
@@ -197,13 +207,13 @@ build {
     inline          = [
       "set -euo pipefail",
       "install -d -m 0755 /opt/rag-lab/scripts",
-      "install -m 0755 /tmp/werkblick/scripts/01-install-docker.sh /tmp/werkblick/scripts/02-deploy-openwebui.sh /tmp/werkblick/scripts/03-seed-tickets.py /opt/rag-lab/scripts/",
+      "install -m 0755 /tmp/werkblick/scripts/install-docker.sh /tmp/werkblick/scripts/deploy-openwebui.sh /tmp/werkblick/scripts/seed-tickets.py /opt/rag-lab/scripts/",
       "trap 'rm -rf /tmp/werkblick' EXIT",
-      "bash /opt/rag-lab/scripts/01-install-docker.sh",
-      "bash /opt/rag-lab/scripts/02-deploy-openwebui.sh",
-      "/opt/rag-lab/venv/bin/python /opt/rag-lab/scripts/03-seed-tickets.py",
-      "bash /tmp/werkblick/scripts/03b-deploy-portal.sh /tmp/werkblick/passwords.json",
-      "bash /tmp/werkblick/scripts/03c-deploy-rag.sh /tmp/werkblick/passwords.json",
+      "bash /opt/rag-lab/scripts/install-docker.sh",
+      "bash /opt/rag-lab/scripts/deploy-openwebui.sh",
+      "/opt/rag-lab/venv/bin/python /opt/rag-lab/scripts/seed-tickets.py",
+      "bash /tmp/werkblick/scripts/deploy-portal.sh /tmp/werkblick/passwords.json",
+      "bash /tmp/werkblick/scripts/deploy-rag.sh /tmp/werkblick/passwords.json",
       "apt-get clean",
     ]
   }

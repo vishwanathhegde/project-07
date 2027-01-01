@@ -4,20 +4,19 @@
 #
 #   sudo bash fetch-offline.sh
 #
-# It downloads them into offline/ folders, each next to what uses it. Copy
-# the whole repo (with those folders) to any Debian 13 machine; there
+# It downloads them into one top-level offline/ folder. Copy the whole repo
+# (with that folder) to any Debian 13 machine; there
 # setup-host.sh and the Kali build run with NO internet at all.
 #
 # The other step that uses the internet is the target build (inside
-# build-all.sh): target/scripts/01-install-docker.sh downloads the RAG
+# build-all.sh): target/provision/install-docker.sh downloads the RAG
 # artifacts (Docker, Ollama, images, models, wheels) straight into the
 # target image. They are not part of this bundle.
 #
 #   offline/debs/            host packages + all dependencies (for setup-host.sh)
 #   offline/bin/packer       Packer binary
 #   offline/packer-plugins/  Packer QEMU plugin
-#   target/offline/iso/      Debian 13 netinst ISO (has SSH, ping, sudo)
-#   virtual-machines/offline/iso/  Kali installer ISO (packages come from the mirror at build time)
+#   offline/iso/             Debian 13 netinst ISO (has SSH, ping, sudo) + Kali installer ISO
 #   */SHA256SUMS             checksums of every downloaded file
 #
 # Safe to re-run: files already present with the right checksum are kept.
@@ -47,8 +46,8 @@ TARGET_PKGS="openssh-server sudo iputils-ping"
 
 # folder | file name | urls (tried in order) | sha256 (pinned)
 ISOS=(
-  "target/offline/iso|debian-13.8.0-amd64-netinst.iso|https://cdimage.debian.org/cdimage/archive/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso|3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
-  "virtual-machines/offline/iso|kali-linux-2025.2-installer-amd64.iso|https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso https://cdimage.kali.org/kali-2025.2/kali-linux-2025.2-installer-amd64.iso|5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
+  "offline/iso|debian-13.8.0-amd64-netinst.iso|https://cdimage.debian.org/cdimage/archive/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso|3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
+  "offline/iso|kali-linux-2025.2-installer-amd64.iso|https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso https://cdimage.kali.org/kali-2025.2/kali-linux-2025.2-installer-amd64.iso|5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
 )
 
 echo "==> [0/5] tools needed for fetching (this machine is online)"
@@ -59,7 +58,7 @@ apt-get install -y --no-install-recommends curl ca-certificates apt-utils python
 # Bundle the portal for the Debian 13 guest and the instructor's offline venv.
 python3 -m pip download --only-binary=:all: --platform manylinux2014_x86_64 \
     --implementation cp --python-version 313 --abi cp313 \
-    -d "$ROOT/target/offline/portal" -r "$ROOT/target/portal/requirements.txt"
+    -d "$ROOT/offline/portal" -r "$ROOT/target/app/portal/requirements.txt"
 
 echo "==> [1/5] ISOs"
 for entry in "${ISOS[@]}"; do
@@ -91,7 +90,7 @@ check_iso() {       # $1 = iso, rest = packages that must be in its pool/
     [ -z "$missing" ] || { echo "ERROR: $(basename "$iso") lacks:$missing"; exit 1; }
     echo "  $(basename "$iso"): all of [$*] present"
 }
-check_iso "$ROOT/target/offline/iso/debian-13.8.0-amd64-netinst.iso" $TARGET_PKGS
+check_iso "$ROOT/offline/iso/debian-13.8.0-amd64-netinst.iso" $TARGET_PKGS
 
 echo "==> [3/5] host packages + all dependencies (Debian 13 repo)"
 # Resolved against an EMPTY system, so nothing is assumed to be installed.
@@ -141,12 +140,10 @@ mkdir -p "$PACKER_PLUGIN_PATH"
 "$BIN/packer" init target/rag.pkr.hcl
 "$BIN/packer" init virtual-machines/kali.pkr.hcl
 
-for d in . target virtual-machines; do
-    ( cd "$ROOT/$d/offline" && find . -type f ! -name SHA256SUMS -print0 | sort -z \
-        | xargs -0 sha256sum > SHA256SUMS )
-    chown -R "$OWNER": "$ROOT/$d/offline"
-done
+( cd "$ROOT/offline" && find . -type f ! -name SHA256SUMS -print0 | sort -z \
+    | xargs -0 sha256sum > SHA256SUMS )
+chown -R "$OWNER": "$ROOT/offline"
 echo
-du -sh "$ROOT"/{offline,target/offline,virtual-machines/offline}
+du -sh "$ROOT/offline"
 echo "Bundle ready. Copy the whole repo (with the offline/ folders) to the lab machine, then:"
 echo "  sudo bash setup-host.sh && bash build-all.sh   (the target build needs internet)"

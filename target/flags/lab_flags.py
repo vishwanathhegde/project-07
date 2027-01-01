@@ -4,7 +4,7 @@ These are fixed capture-the-flag strings in the SUASecLab ``G07{...}`` format so
 they can be claimed through the existing scoreboard (``repos/ethical-hacking-ctf``).
 They are planted ONLY by ``04-introduce-vulns.sh`` into the running target's
 disposable overlay. The secure base image and the host-side receipt issuer
-(``target/scripts/05-generate-flags.py``) are unaffected.
+(``archive/generate-flags.py``) are unaffected.
 
 Each flag is revealed by successfully performing the matching attack against the
 intentionally weakened assistant. The companion attack is documented beside it.

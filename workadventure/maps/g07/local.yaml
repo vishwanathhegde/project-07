@@ -33,7 +33,7 @@ services:
   # Reuses repos/ethical-hacking-ctf, repos/sidecar and
   # repos/workadventure-admin/database/mongo-init.js unchanged. Images are built
   # by local.sh; the Mongo seed (local user + Exercise flags from
-  # target/scripts/06-ctf-flags.py) is generated into $G07_MONGO_INIT by local.sh.
+  # target/flags/ctf-flags.py) is generated into $G07_MONGO_INIT by local.sh.
   # The page opens as a WorkAdventure panel at /ctf on the game host (g07.m4).
   admin-db:
     image: mongo:8

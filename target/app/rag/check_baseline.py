@@ -19,7 +19,7 @@ def require(condition, label):
 
 
 def dataset(db, store):
-    seed = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/03-seed-tickets.py"))
+    seed = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/seed-tickets.py"))
     tables = {
         "customers": "id,name,email,company,plan",
         "agents": "id,name,team",

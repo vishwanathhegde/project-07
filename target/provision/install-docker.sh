@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 01-install-docker.sh - BUILD PHASE (needs internet), run inside the target VM.
+# install-docker.sh - BUILD PHASE (needs internet), run inside the target VM.
 #
 # Installs Docker Engine + compose plugin and a CPU-only Ollama, then
 # downloads EVERY runtime artifact so the VM can run with NO network:
@@ -10,7 +10,7 @@
 # Docker's own storage and models in OLLAMA_MODELS. Saving image tars is
 # optional (SAVE_IMAGE_TARS=1), only for re-provisioning without a network.
 #
-#   sudo bash 01-install-docker.sh          (safe to re-run)
+#   sudo bash install-docker.sh          (safe to re-run)
 #
 # ---------------------------------------------------------------------------
 # ARTIFACTS DOWNLOADED (the complete offline bundle - keep this list in sync)
@@ -233,4 +233,4 @@ echo "  wrote $OFFLINE/MANIFEST.txt"
 echo
 docker system df
 du -sh "$OLLAMA_MODELS_DIR" "$OFFLINE" "$VENV"
-echo "Build phase done. Everything needed at runtime is on disk; next: sudo bash 02-deploy-openwebui.sh"
+echo "Build phase done. Everything needed at runtime is on disk; next: sudo bash deploy-openwebui.sh"

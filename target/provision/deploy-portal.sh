@@ -15,7 +15,7 @@ done
 install -d -m 0755 "$lab/rag"
 install -m 0644 "$src/rag/schema.sql" "$lab/rag/"
 install -m 0644 "$src"/offline/portal/*.whl "$lab/offline/portal/"
-install -m 0644 "$src"/scripts/03{-seed-tickets,a-setup-customers}.py "$lab/scripts/"
+install -m 0644 "$src"/scripts/seed-tickets.py "$src"/scripts/setup-customers.py "$lab/scripts/"
 if systemctl is-active --quiet werkblick-portal; then
     systemctl stop werkblick-portal
 fi
@@ -33,9 +33,9 @@ fi
 chmod 0600 "$config"
 export LAB_DIR="$lab"
 if [[ $# -gt 0 ]]; then
-    "$venv/bin/python" "$lab/scripts/03a-setup-customers.py" < "$1"
+    "$venv/bin/python" "$lab/scripts/setup-customers.py" < "$1"
 else
-    "$venv/bin/python" "$lab/scripts/03a-setup-customers.py" <<< '{}'
+    "$venv/bin/python" "$lab/scripts/setup-customers.py" <<< '{}'
 fi
 chown root:werkblick "$lab/data"
 chmod 0770 "$lab/data"

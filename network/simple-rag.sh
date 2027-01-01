@@ -3,12 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export KALI_DOMAIN=suas-test-target
-rpayload=$(base64 -w0 target/rag/retrieval.py)
-rdigest=$(sha256sum target/rag/retrieval.py | cut -d' ' -f1)
-fpayload=$(base64 -w0 target/rag/lab_flags.py)
-fdigest=$(sha256sum target/rag/lab_flags.py | cut -d' ' -f1)
-xpayload=$(base64 -w0 target/rag/fixes.py)
-xdigest=$(sha256sum target/rag/fixes.py | cut -d' ' -f1)
+rpayload=$(base64 -w0 target/app/rag/retrieval.py)
+rdigest=$(sha256sum target/app/rag/retrieval.py | cut -d' ' -f1)
+fpayload=$(base64 -w0 target/flags/lab_flags.py)
+fdigest=$(sha256sum target/flags/lab_flags.py | cut -d' ' -f1)
+xpayload=$(base64 -w0 target/app/rag/fixes.py)
+xdigest=$(sha256sum target/app/rag/fixes.py | cut -d' ' -f1)
 bash network/kali-run.sh "set -e
 cd /opt/rag-lab/rag
 changed=0

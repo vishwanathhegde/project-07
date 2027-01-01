@@ -4,8 +4,8 @@
 # text-to-speech and the voice-call button in the default user permissions, so
 # students are given only the prompt + send button.
 #
-#   bash target/scripts/05-chat-only-ui.sh
-#   DOMAIN=suas-test-target bash target/scripts/05-chat-only-ui.sh
+#   bash target/provision/chat-only-ui.sh
+#   DOMAIN=suas-test-target bash target/provision/chat-only-ui.sh
 #
 # It talks to the RUNNING target's
 # disposable overlay through the qemu guest agent (the base image is never

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from app import create_app
 
-setup = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/03a-setup-customers.py"))
+setup = runpy.run_path(str(Path(__file__).resolve().parents[2] / "provision/setup-customers.py"))
 seed = setup["seed"]
 API = "/support/api/"
 

@@ -33,13 +33,13 @@ case "$mode" in
         fi
         # CTF Mongo seed: reuse the admin mongo-init.js (creates the workadventure
         # DB user + collections), then add the local student and Exercise 1 flags
-        # emitted by target/scripts/06-ctf-flags.py. Runs on first admin-db init.
+        # emitted by target/flags/ctf-flags.py. Runs on first admin-db init.
         mkdir -p "$G07_MONGO_INIT"
         cp "$root/repos/workadventure-admin/database/mongo-init.js" "$G07_MONGO_INIT/01-mongo-init.js"
         {
             echo 'db = db.getSiblingDB("workadventure");'
             echo 'db.users.updateOne({uuid:"g07-local"},{$setOnInsert:{uuid:"g07-local",name:"Local Student",email:"local@werkblick.example",tags:[]}},{upsert:true});'
-            python3 "$root/target/scripts/06-ctf-flags.py" g07-local
+            python3 "$root/target/flags/ctf-flags.py" g07-local
         } > "$G07_MONGO_INIT/02-g07-seed.js" ;;
     refresh|serve|ps|logs|down) ;;
     *) echo "Use up, build, run, down, refresh, check, ps or logs" >&2; exit 2 ;;

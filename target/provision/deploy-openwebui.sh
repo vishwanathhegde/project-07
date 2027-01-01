@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 02-deploy-openwebui.sh - RUNTIME, works with NO network.
+# deploy-openwebui.sh - RUNTIME, works with NO network.
 #
 # Starts Open WebUI 0.8.12 (slim) + ChromaDB 1.5.2 with docker compose,
 # wired to the host's local Ollama (127.0.0.1:11434) and local Chroma.
@@ -7,7 +7,7 @@
 # if present, from the optional tars in offline/images/. All update checks,
 # telemetry and model auto-downloads are switched off.
 #
-#   sudo bash 02-deploy-openwebui.sh        (safe to re-run)
+#   sudo bash deploy-openwebui.sh        (safe to re-run)
 #
 # Open WebUI: http://<vm-ip>:8080   (instructor admin initialized on first boot)
 set -euo pipefail
@@ -23,7 +23,7 @@ IMAGES=(
 MODELS=("qwen2.5:0.5b" "all-minilm:22m")
 
 [ "$(id -u)" = 0 ] || { echo "ERROR: run as root: sudo bash $0"; exit 1; }
-command -v docker >/dev/null || { echo "ERROR: docker missing - run 01-install-docker.sh (online)"; exit 1; }
+command -v docker >/dev/null || { echo "ERROR: docker missing - run install-docker.sh (online)"; exit 1; }
 
 echo "==> [1/5] images (docker load only, never pull)"
 for img in "${IMAGES[@]}"; do
@@ -163,4 +163,4 @@ wait_for open-webui http://127.0.0.1:8080/health           600
 echo
 docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
 free -m
-echo "Ready: Open WebUI on http://<vm-ip>:8080 - next: sudo $LAB_DIR/venv/bin/python 03-seed-tickets.py"
+echo "Ready: Open WebUI on http://<vm-ip>:8080 - next: sudo $LAB_DIR/venv/bin/python seed-tickets.py"

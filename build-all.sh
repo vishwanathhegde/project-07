@@ -3,14 +3,13 @@
 # bash build-all.sh build  Prepare images and dependencies only (internet allowed).
 # bash build-all.sh run    Cached lab only. Never pull, install or rebuild.
 # bash build-all.sh room   Cached WorkAdventure only, without KVM or a desk VM.
-# bash build-all.sh evaluation  Provision a separate instructor session from clean images.
 # REBUILD_TARGET=1 bash build-all.sh build  Refresh the target and reuse cached Kali.
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-auto}
 case "$mode" in
-    auto|build|run|room|evaluation) ;;
-    *) echo "Usage: bash build-all.sh [build|run|room|evaluation]" >&2; exit 2 ;;
+    auto|build|run|room) ;;
+    *) echo "Usage: bash build-all.sh [build|run|room]" >&2; exit 2 ;;
 esac
 g07=workadventure/maps/g07
 play=http://play.workadventure.localhost
@@ -19,8 +18,8 @@ url="$play/_/global/maps.workadventure.localhost/g07/map.tmj"
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "Missing $1. Check setup-host.sh."; }
 
-# Prepare the host when needed. Only auto and build may install; run, room and
-# evaluation promise not to. setup-host.sh works offline from the local bundle.
+# Prepare the host when needed. Only auto and build may install; run and
+# room promise not to. setup-host.sh works offline from the local bundle.
 lab_user=$(id -un)
 has_group() { [[ " $1 " == *" $2 "* ]]; }   # has_group "<group list>" <group>
 host_gap() {
@@ -69,7 +68,7 @@ fi
 export TARGET_IMG KALI_IMG
 
 require_portal_bundle() {
-    compgen -G 'target/offline/portal/*.whl' >/dev/null ||
+    compgen -G 'offline/portal/*.whl' >/dev/null ||
         die "Missing portal wheels. Refresh the bundle with sudo bash fetch-offline.sh."
 }
 
@@ -82,15 +81,15 @@ target_stale() {
     local f
     while IFS= read -r f; do
         [[ "$f" -nt "$TARGET_IMG" ]] && return 0
-    done < <(find lab.env target/rag.pkr.hcl target/attacks \
-                  target/scripts target/portal -type f \
+    done < <(find lab.env target/rag.pkr.hcl exercises/attacks \
+                  target/provision target/app target/flags -type f \
                   -not -path '*/__pycache__/*' 2>/dev/null)
     return 1
 }
 
 build_vms() {
-    local target_iso=target/offline/iso/debian-13.8.0-amd64-netinst.iso
-    local kali_iso=virtual-machines/offline/iso/kali-linux-2025.2-installer-amd64.iso
+    local target_iso=offline/iso/debian-13.8.0-amd64-netinst.iso
+    local kali_iso=offline/iso/kali-linux-2025.2-installer-amd64.iso
     local v
     need packer
     export PACKER_PLUGIN_PATH="$PWD/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
@@ -137,20 +136,12 @@ if [[ "$mode" != room ]]; then
     [[ -w /dev/kvm ]] || die "No access to /dev/kvm. Run sudo bash setup-host.sh to join the kvm group."
     virsh -c qemu:///system uri >/dev/null || die "Cannot connect to libvirt."
     # Auto-rebuild a stale target so credential or build-script changes take
-    # effect. Only auto and build may build; run, room and evaluation must not.
+    # effect. Only auto and build may build; run and room must not.
     if [[ ( "$mode" == auto || "$mode" == build ) && ${REBUILD_TARGET:-0} != 1 ]] && target_stale; then
         echo "==> Target image is older than its build inputs; rebuilding the target."
         REBUILD_TARGET=1
     fi
-    if [[ "$mode" == evaluation ]]; then
-        [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Build clean images first with bash build-all.sh build."
-        require_portal_bundle
-        bash network/setup-network.sh
-        bash target/scripts/04-prepare-evaluation.sh preflight
-        bash target/scripts/04-prepare-evaluation.sh provision
-        echo "Evaluation pair running. Stop it with python3 -m evaluation stop before starting WorkAdventure."
-        exit 0
-    elif [[ "$mode" == run ]]; then
+    if [[ "$mode" == run ]]; then
         [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Missing VM images. Run bash build-all.sh build online."
     elif [[ ! -s "$TARGET_IMG" || ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 ]]; then
         build_vms
@@ -242,7 +233,7 @@ if [[ "$mode" != room ]]; then
     echo "==> Starting the ChromaDB ticket assistant"
     bash network/simple-rag.sh || die "Could not start the ticket assistant"
     echo "==> Stripping Open WebUI to a chat-only box"
-    bash target/scripts/05-chat-only-ui.sh || echo "WARN: chat-only UI step failed; continuing"
+    bash target/provision/chat-only-ui.sh || echo "WARN: chat-only UI step failed; continuing"
     python3 -u "$g07/viewer.py" &
     viewer_pid=$!
     deadline=$((SECONDS + 20))

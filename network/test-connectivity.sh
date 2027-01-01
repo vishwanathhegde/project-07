@@ -221,7 +221,7 @@ $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
 # writes the attack themselves), read from the repo and pushed over the guest
 # agent (offline: nothing is downloaded). No Werkblick browser icon - the
 # exercises work from the Kali terminal.
-words_b64=$(base64 -w0 "$ROOT/target/attacks/candidate-passwords.txt")
+words_b64=$(base64 -w0 "$ROOT/exercises/attacks/candidate-passwords.txt")
 kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
     mkdir -p /home/laboratory/Desktop/attacks
     cd /home/laboratory/Desktop/attacks
@@ -230,7 +230,7 @@ kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
 
 # Put the student exercise sheet (PDF) on the Kali desktop, if it is present in
 # the repo. Written in base64 chunks to stay well within guest-exec arg limits.
-ex1_pdf="$ROOT/G07-Exercise-01-Student.pdf"
+ex1_pdf="$ROOT/exercises/Exercise-01-Student.pdf"
 if [[ -r "$ex1_pdf" ]]; then
     kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec ': > /home/laboratory/Desktop/.ex1.b64' || true
     while IFS= read -r chunk || [[ -n "$chunk" ]]; do

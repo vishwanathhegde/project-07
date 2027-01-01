@@ -14,7 +14,7 @@ The recovered password is a deterministic lab default (override with
 ``CRACKABLE_PASSWORD``). Run on the admin host that holds the
 ``workadventure`` MongoDB:
 
-    python3 target/scripts/06-ctf-flags.py <uuid> [<uuid> ...] > ex1-flags.js
+    python3 target/flags/ctf-flags.py <uuid> [<uuid> ...] > ex1-flags.js
     mongosh workadventure ex1-flags.js      # or paste into mongosh
 
 Each <uuid> is a student's WorkAdventure account UUID (the same id the exam flags

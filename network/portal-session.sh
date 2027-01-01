@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export KALI_DOMAIN=suas-test-target
-payload=$(base64 -w0 target/portal/app.py)
+payload=$(base64 -w0 target/app/portal/app.py)
 bash network/kali-run.sh "set -e
 cd /opt/rag-lab/portal
 grep -qx SESSION_MINUTES=30 /etc/werkblick/portal.env || exit 0
