@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) (preloaded format=pdflatex 2026.12.31)  1 JAN 2027 01:53
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) (preloaded format=pdflatex 2026.12.31)  1 JAN 2027 04:55
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -488,9 +488,9 @@ Package rerunfilecheck Info: File `G07-Exercise-01-Student.out' has not changed
 (rerunfilecheck)             Checksum: 7E8B0BF6EC57F6D0060EBED96A832091;1031.
  ) 
 Here is how much of TeX's memory you used:
- 12566 strings out of 475178
- 192669 string characters out of 5766538
- 801621 words of memory out of 5000000
+ 12564 strings out of 475178
+ 192641 string characters out of 5766538
+ 775621 words of memory out of 5000000
  35385 multiletter control sequences out of 15000+600000
  572309 words of font info for 61 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
@@ -509,10 +509,10 @@ g07/.texlive2025/texmf-var/fonts/pk/ljfour/jknappen/ec/ecti1095.600pk> </home/g
 07/.texlive2025/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1000.600pk> </home/g0
 7/.texlive2025/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx1200.600pk> </home/g07
 /.texlive2025/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx2488.600pk>
-Output written on G07-Exercise-01-Student.pdf (4 pages, 136228 bytes).
+Output written on G07-Exercise-01-Student.pdf (4 pages, 136026 bytes).
 PDF statistics:
- 564 PDF objects out of 1000 (max. 8388607)
- 140 compressed objects within 2 object streams
- 40 named destinations out of 1000 (max. 500000)
+ 561 PDF objects out of 1000 (max. 8388607)
+ 138 compressed objects within 2 object streams
+ 38 named destinations out of 1000 (max. 500000)
  57 words of extra memory for PDF output out of 10000 (max. 10000000)
 

