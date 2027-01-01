@@ -27,8 +27,8 @@ Every step is a script. Internet is needed in two places:
 # 1. ONCE, on any ONLINE Debian 13 machine (can be the lab machine itself):
 sudo bash fetch-offline.sh
 
-# 2. Copy the whole repo folder, INCLUDING offline/, target/offline/ and
-#    virtual-machines/offline/, to the lab machine (USB disk, network share, ...).
+# 2. Copy the whole repo folder, INCLUDING the offline/ bundle,
+#    to the lab machine (USB disk, network share, ...).
 
 # 3. On the lab machine:
 sudo bash setup-host.sh          # offline; build-all.sh runs this itself if the host is not ready
@@ -39,13 +39,13 @@ bash build-all.sh                # needs internet for the target build; ends wit
 
 | Downloaded to | What | Why |
 |---|---|---|
-| `target/offline/iso/` | `debian-13.8.0-amd64-netinst.iso` (sha256 pinned) | The target installs from it; it contains openssh-server, iputils-ping and sudo |
-| `virtual-machines/offline/iso/` | `kali-linux-2025.2-installer-amd64.iso`, installer (sha256 pinned) | Kali fetches packages at build time |
-| `target/offline/portal/` | Python 3.13 wheels | Flask, Waitress and the instructor environment |
+| `offline/iso/` | `debian-13.8.0-amd64-netinst.iso` (sha256 pinned) | The target installs from it; it contains openssh-server, iputils-ping and sudo |
+| `offline/iso/` | `kali-linux-2026.4-installer-amd64.iso`, installer (sha256 pinned) | Kali fetches packages at build time |
+| `offline/portal/` | Python 3.13 wheels | Flask, Waitress and the instructor environment |
 | `offline/debs/` | QEMU, libvirt, dnsmasq, python3, … **with every dependency**, plus a `Packages` index | `setup-host.sh` installs from this local apt repo |
 | `offline/bin/packer` | Packer 1.16.3 (checksum from HashiCorp verified) | The build tool |
 | `offline/packer-plugins/` | Packer QEMU plugin | Packer needs it to drive QEMU |
-| `*/offline/SHA256SUMS` | checksums of every downloaded file | To check a copied bundle |
+| `offline/SHA256SUMS` | checksums of every downloaded file | To check a copied bundle |
 
 It also checks that each ISO really contains every package its VM installs,
 so a missing package fails here, online, not later during an offline build.
@@ -89,6 +89,6 @@ system packages:
 | What | Where |
 |---|---|
 | downloaded host packages, Packer, plugin | `offline/` |
-| Debian ISO, built target image | `target/offline/iso/`, `target/output/target.qcow2` |
-| Kali ISO, built Kali image | `virtual-machines/offline/iso/`, `virtual-machines/build-kali/kali_base.qcow2` |
+| Debian ISO, built target image | `offline/iso/`, `target/output/target.qcow2` |
+| Kali ISO, built Kali image | `offline/iso/`, `virtual-machines/build-kali/kali_base.qcow2` |
 | test copies of the images | libvirt pool `suaseclab` at `/var/lib/libvirt/images/suaseclab/` |

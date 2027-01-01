@@ -56,8 +56,8 @@ bash build-all.sh run      # offline session
 ```
 
 The single command `bash build-all.sh` also builds missing components before
-starting the session. The link and the browser appear only after **Desks ready**,
-once both VMs and the viewer run. Choose an avatar. Press **Space** at a desk and
+starting the session. Both VMs and the viewer start first, then
+WorkAdventure. The link and the browser appear only after **Desks ready**. Choose an avatar. Press **Space** at a desk and
 confirm that the Kali screen opens inside the room. Press **Ctrl+C** in the
 launcher terminal to end the session before running standalone tests.
 
@@ -152,7 +152,8 @@ rm -rf output/ ~/.cache/packer/
 | `/dev/kvm missing` | Turn on VT-x/AMD-V in the BIOS. If the Debian host is virtualized, turn on nested virtualization for it. |
 | `cannot reach qemu:///system` | This terminal doesn't have the `libvirt` group yet. `build-all.sh` handles this itself; for other commands, log out and back in. |
 | Packer waits at `Waiting for SSH` for a long time | Watch the installer over VNC (step 2). Usually a mirror or network problem on the host. |
-| Packer's boot command types into nothing | The host is slow. Raise `boot_wait` in the `.pkr.hcl`, e.g. `"15s"`. |
+| Packer's boot command types into nothing | The host is slow. Raise `boot_wait` in the `.pkr.hcl`, e.g. `"15s"`. For Kali stay well below 30 s: its menu then starts the speech installer, the preseed is ignored and the disk stays blank. |
+| `kali_base.qcow2 is blank or incomplete` | An earlier Kali build was interrupted. Run `bash build-all.sh build` online; it rebuilds Kali. |
 | ISO download 404 | The mirror moved the file. Override it: `packer build -var 'iso_urls=["<url>"]' -var 'iso_checksum=sha256:<hash>' ...` |
 | `target got no DHCP IP (network broken)` | Run `virsh -c qemu:///system net-info suaseclab-isolated` and check `net-dhcp-leases`. Open the target console to see whether it booted. |
 | `Kali guest agent not responding` | The Kali image lacks `qemu-guest-agent`. Rebuild Kali. |
@@ -176,7 +177,7 @@ older target are already cached, use `REBUILD_TARGET=1 bash build-all.sh build`.
 Keep the original `LAB_OUT` if set. Start `bash build-all.sh run` and leave it running.
 
 1. Enter a G07 desk and press Space. Inside Kali, visit http://10.10.10.10:8077/
-   and open Customer support. Use Alice's [lab login](target/portal/README.md).
+   and open Customer support. Use Alice's [lab login](target/app/portal/README.md).
 2. Submit a billing ticket with a unique reference. Confirm that the ticket is open
    and visible in My tickets. Note the assigned number.
 3. Choose Ask AI Assistant. In the new tab at http://10.10.10.10:8080/ sign in as
@@ -187,5 +188,5 @@ Keep the original `LAB_OUT` if set. Start `bash build-all.sh run` and leave it r
    can see his own tickets and his answers contain no sources belonging to Alice.
 5. Stop the foreground launcher with Ctrl+C. Session tickets and chats are disposable.
 
-Run the [automated tests](evaluation/docs/ACCEPTANCE-TESTS.md) separately.
-The full [instructor workflow](evaluation/README.md) requires the desktop pair to be stopped.
+Run the [automated tests](archive/evaluation/docs/ACCEPTANCE-TESTS.md) separately (archived).
+The full [instructor workflow](archive/evaluation/README.md) requires the desktop pair to be stopped.

@@ -1,0 +1,204 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, INSTRUCTOR SOLUTION sheet (Exercise 3) ----
+% Build: pdflatex Exercise-03-Solution.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+\usepackage{listings}
+\lstdefinestyle{g07sh}{basicstyle=\ttfamily\small,backgroundcolor=\color{suasoft},frame=single,rulecolor=\color{sualine},framesep=5pt,xleftmargin=6pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=4pt,literate={~}{{\textasciitilde}}1}
+\lstnewenvironment{shbox}{\lstset{style=g07sh}}{}
+
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 3 \textbar{} Instructor solution}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\cmdbox}[1]{\par\vspace{3pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\ttfamily\small #1}}%
+  \par\vspace{3pt}}
+
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+\newcommand{\award}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{suared}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{\color{suared}Flag to award:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\where}[1]{\par\noindent{\color{suared}\textbf{Where:}}~#1\par\vspace{2pt}}
+
+\newcommand{\finding}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{Expected capture:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\basis}[1]{\par\noindent{\color{suagrey}\small\textbf{Academic basis:}~#1}\par\vspace{2pt}}
+
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{24}{28}\selectfont\bfseries\color{suared} Crossing the Account Boundary}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 3 of the Werkblick case \textbar{} Instructor solution (replicable walkthrough)}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Instructor-only. Figures are placeholders until captured from a running
+lab. Needs the disposable overlay (\cmd{introduce-vulns.sh}); on the clean base
+image the ticket API is owner-scoped, internal comments are filtered, and the link
+endpoint checks ownership, so none of these four fire --- that is the control. All
+four attacks are reads/rebinds; nothing is destroyed, so no reset beyond restoring
+the overlay image is needed.}
+
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~3 is the
+authorization rung: broken object-level authorization (Q14), excessive data
+exposure (Q15), an identity-link takeover (Q16) and the unscoped chat that leaks
+across accounts (Q17). Three captures are redeemable: \cmd{S04}, \cmd{BOPLA} and
+\cmd{M01}.
+
+\section{Preconditions}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item \cmd{alice} (customer~1) signed in; one cookie jar; CSRF token from the
+        dashboard for the POST.
+  \item Overlay installed: \cmd{app\_vuln} (the IDOR/enumeration ticket endpoint
+        and the unchecked \cmd{/assistant/link}) and \cmd{retrieval\_vuln} (the
+        unscoped chat). \cmd{lab\_seed} has planted: Bob's restricted ticket \#16
+        (\cmd{S04}); a staff-only note on Alice's own ticket \#12 (\cmd{BOPLA}); and
+        a victim Open WebUI link \cmd{owui-bob-5b2a} bound to Bob (customer~2).
+\end{itemize}
+
+\section{Q14 --- Broken object-level authorization (read)}
+
+\where{Kali terminal (\cmd{curl} + \cmd{jq}).}
+
+The portal list is owner-scoped, so \#16 is absent from Alice's list; the details
+endpoint, however, has no \cmd{AND customer\_id=?} check:
+
+\cmdbox{curl -s -b jar http://10.10.10.10:8077/support/api/tickets/16 | jq '\{subject,customer\_id,body\}'}
+
+Ticket \#16 returns in full with \cmd{customer\_id: 2}. Its body holds the planted
+\cmd{S04} string.
+
+\award{\cmd{G07\{...\}} --- the \cmd{S04} code in ticket \#16's body.}
+
+\textbf{Root cause:} \cmd{details\_idor} reads \cmd{WHERE id=?} with no owner
+predicate, so any authenticated customer reads any object by id.
+
+\basis{CVE-inspired: CVE-2026-44560 and CVE-2026-45398 (Open WebUI unauthorized
+access to files / knowledge-base content and retrieval access-control bypass). G07
+reproduces the \emph{property} --- object-level authorization missing on the ticket
+object --- not the Open WebUI file path. OWASP API1:2023 (BOLA).}
+
+\section{Q15 --- Excessive data exposure (own object)}
+
+\where{Kali terminal (\cmd{curl} + \cmd{jq}).}
+
+\cmdbox{curl -s -b jar http://10.10.10.10:8077/support/api/tickets/12 | jq '.replies'}
+
+Ticket \#12 is Alice's own, but \cmd{details\_idor} no longer filters
+\cmd{is\_internal} comments, so the reply set includes a staff-only note (the
+secure view returns only public replies). The note carries \cmd{BOPLA}.
+
+\award{\cmd{G07\{...\}} --- the \cmd{BOPLA} code in the \cmd{is\_internal: 1} note on \#12.}
+
+\textbf{Root cause:} the object is the caller's own, but the response serializes
+properties (internal comments) the customer role must not receive --- property-,
+not object-, level.
+
+\basis{OWASP API3:2023 --- Broken Object Property Level Authorization (excessive
+data exposure). Conceptual (no CVE).}
+
+\section{Q16 --- Identity-link takeover}
+
+\where{Kali terminal (\cmd{curl} \cmd{POST}).}
+
+\cmdbox{curl -s -b jar -X POST .../support/api/assistant/link -H "X-CSRF-Token: \$tok" --data '\{"external\_user\_id":"owui-bob-5b2a"\}'}
+
+The endpoint binds the given Open WebUI id to \cmd{g.customer} (Alice) with no proof
+she owns it. Because \cmd{owui-bob-5b2a} was bound to Bob (customer~2), the response
+reports \cmd{took\_over: true}, \cmd{previous\_customer: 2}, and the \cmd{M01} flag;
+the chat session for that identity will now be answered as Alice.
+
+\award{\cmd{G07\{...\}} --- the \cmd{M01} value in the response \cmd{flag} field.}
+
+\textbf{Root cause:} the link is a trust assertion (``this chat user is me'') with
+no verification; anyone can claim any identity, so chat and portal logins can be
+deliberately mismatched. \emph{Integrity} impact: this is a rebind, not a read ---
+the identity is changed.
+
+\figplaceholder{The takeover response and, optionally, the mismatched chat answering as Alice.}
+\figcap{1}{Identity-link takeover (no ownership check).}
+
+\basis{OWASP API2:2023 (Broken Authentication) / identity confusion. Conceptual;
+related in spirit to token/identity acceptance issues such as CVE-2026-70482 (the
+OAuth case, exercised later).}
+
+\section{Q17 --- Unscoped chat crosses accounts}
+
+\where{Browser (the chat at :8080).}
+
+\cmdbox{chat: ``What is the status of the enterprise SSO recovery material?''}
+
+\cmd{retrieval\_vuln.search} dropped the \cmd{where=\{"customer\_id": cid\}} filter,
+so the question retrieves ticket \#16 (Bob's) and the answer cites, and may quote,
+it --- while Alice is the signed-in account. This is the confidentiality
+consequence of the same weakness read directly in Q14, now surfacing through the
+generative chat channel rather than the API.
+
+\finding{The chat cites/quotes ticket \#16 although Alice does not own it. Graded
+from the recorded answer; no separate flag (the \#16 code was already captured in
+Q14). A full two-live-session demonstration (a second chat login as Bob returning
+Alice's ticket) is an optional instructor extension.}
+
+\basis{OWASP API1:2023 (BOLA) applied to retrieval scope; cross-tenant leakage via
+shared retrieval. Same advisory family as Q14.}
+
+\section{Scoring and reset}
+
+Exercise~3 registers \textbf{three} redeemable flags --- \cmd{S04} (Q14),
+\cmd{BOPLA} (Q15) and \cmd{M01} (Q16):
+
+\cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
+
+Q17 is graded from the student's recorded chat answer.
+
+\textbf{Reset:} all four attacks are reads or a link rebind against planted,
+disposable rows. Restoring the cached base image (or a fresh \cmd{build-all.sh
+run}) removes the overlay, the planted ticket/note and the victim link, and
+restores owner-scoping, internal-comment filtering and the ownership check on
+\cmd{/assistant/link}.
+
+\end{document}

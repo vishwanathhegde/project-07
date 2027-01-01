@@ -38,7 +38,7 @@ An open or pending ticket keeps its current status. Suggested steps are separate
 
 ## Data and recovery
 
-The 03a migration backs up /opt/rag-lab/data/tickets.db before applying schema.sql in its transaction. The new tables are:
+The setup-customers migration backs up /opt/rag-lab/data/tickets.db before applying schema.sql in its transaction. The new tables are:
 
 - **approved_fixes** stores reusable category, problem and steps. Deployment imports fixes.tsv using the existing index worker with sync --seed-fixes. The import preserves existing rows with the same category and problem. Running it again restores deleted starter entries. Edit SQLite for ongoing changes. The worker refreshes the separate approved_fixes collection every five minutes and during sync. Only generic guidance belongs here. Never copy private details or generated replies automatically.
 - **submission_keys** maps a customer's random browser request ID to a ticket. Replaying a request returns the same ID. Changing its payload produces a conflict.
@@ -64,21 +64,21 @@ Qwen returns a relevance decision at temperature 0.2. Only source text is displa
 From the repository root run these commands using Python with the portal dependencies and full ChromaDB for the ephemeral collection test.
 
 ```sh
-python -B -m unittest discover -s target/portal -p test_portal.py
-python -B -m unittest discover -s target/rag -p test_rag.py
+python -B -m unittest discover -s target/app/portal -p test_portal.py
+python -B -m unittest discover -s target/app/rag -p test_rag.py
 ```
 
 Temporary SQLite fixtures and a simulated ticket vector store exercise ownership and workflow. Fix tests use in-memory Chroma with substitute embeddings and simulated Ollama responses. On a disposable Debian build check a new ticket, a paraphrase, an unrelated request, a recorded closure and a missing resolution with real services. Verify the contact, stop each dependency separately, then restore the snapshot. Local tests do not establish model quality or live readiness.
 
 ## Deployment
 
-Fresh builds use the existing [host steps](../../HOST-SETUP.md) and `bash build-all.sh`. The launcher reuses cached images. Run `REBUILD_TARGET=1 bash build-all.sh build` to refresh only the target VM when Kali is cached. Script 01 needs internet for Docker, the models and chromadb-client 1.5.2. The portal uses the separate offline wheel bundle. No additional runtime packages or downloads are required. Script 02 starts the pinned images and generates a private instructor account file on first use. Script 03 seeds SQLite. Script 03b installs the portal and runs 03a. Script 03c synchronizes every ticket, starts the two services, configures WebUI and checks an authorized lookup when creating fresh users. Neither future scenario script runs.
+Fresh builds use the existing [host steps](../../HOST-SETUP.md) and `bash build-all.sh`. The launcher reuses cached images. Run `REBUILD_TARGET=1 bash build-all.sh build` to refresh only the target VM when Kali is cached. install-docker needs internet for Docker, the models and chromadb-client 1.5.2. The portal uses the separate offline wheel bundle. No additional runtime packages or downloads are required. deploy-openwebui starts the pinned images and generates a private instructor account file on first use. seed-tickets seeds SQLite. deploy-portal installs the portal and runs setup-customers. deploy-rag synchronizes every ticket, starts the two services, configures WebUI and checks an authorized lookup when creating fresh users. Neither future scenario script runs.
 
 For an **existing target**, back up the WebUI and Chroma volumes and preserve the guest disk before the [in-place upgrade](../portal/README.md#upgrade-a-seeded-debian-target-in-place). Keep the existing compose project and named volumes. Script 02 refreshes the WebUI container, so schedule a maintenance window. Existing WebUI settings may override defaults. Check authentication is enabled, public sign-up is disabled and the assistant is selected in the admin UI.
 
 If an admin already exists, first create /etc/werkblick/admin.env as root with mode 0600 under a 0700 directory. Set WEBUI_ADMIN_EMAIL and WEBUI_ADMIN_PASSWORD to that instructor's existing login using shell and Compose compatible assignments. Use single quotes for special characters. Never put this file in Git. For a fresh guest the file is generated automatically. Do not share it with students.
 
-If an address collides, verify the existing user and immutable ID in WebUI as an instructor. Only after independent verification pass an explicit mapping to 03c, for example `sudo env VERIFIED_WEBUI_IDS='{"alice":"verified-id-from-webui"}' bash scripts/03c-deploy-rag.sh` from the staging directory. Replace the example ID. Other existing links remain unchanged. An ID, email or role mismatch stops provisioning. Use the same optional JSON password file as 03b for new customers. Re-running provisioning does not rotate passwords. The model and Pipe identifiers werkblick_support are reserved for this lab.
+If an address collides, verify the existing user and immutable ID in WebUI as an instructor. Only after independent verification pass an explicit mapping to deploy-rag, for example `sudo env VERIFIED_WEBUI_IDS='{"alice":"verified-id-from-webui"}' bash scripts/deploy-rag.sh` from the staging directory. Replace the example ID. Other existing links remain unchanged. An ID, email or role mismatch stops provisioning. Use the same optional JSON password file as deploy-portal for new customers. Re-running provisioning does not rotate passwords. The model and Pipe identifiers werkblick_support are reserved for this lab.
 
 ## Operations on the target
 

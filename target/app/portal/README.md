@@ -18,9 +18,9 @@ Set `PKR_VAR_portal_passwords` in ignored `lab.env` to a single-quoted JSON obje
 
 ## Fresh build
 
-Follow [host setup](../../HOST-SETUP.md). Run `sudo bash fetch-offline.sh` online on Debian 13 amd64, including when updating an old bundle. This downloads CPython 3.13 wheels into `target/offline/portal/`. The target still downloads the RAG stack during image creation. After host setup and lab.env configuration run `bash build-all.sh`. The launcher reuses cached images. Upgrade an older target using the command below.
+Follow [host setup](../../HOST-SETUP.md). Run `sudo bash fetch-offline.sh` online on Debian 13 amd64, including when updating an old bundle. This downloads CPython 3.13 wheels into `offline/portal/`. The target still downloads the RAG stack during image creation. After host setup and lab.env configuration run `bash build-all.sh`. The launcher reuses cached images. Upgrade an older target using the command below.
 
-Packer runs 01, 02 and 03, then 03b installs the portal in /opt/rag-lab/portal with an independent portal-venv using pip --no-index. It runs 03a, configures systemd and checks /health. 03c deploys the [AI workflow](../rag/README.md). The portal remains available when AI services are offline.
+Packer runs install-docker, deploy-openwebui and seed-tickets, then deploy-portal installs the portal in /opt/rag-lab/portal with an independent portal-venv using pip --no-index. It runs setup-customers, configures systemd and checks /health. deploy-rag deploys the [AI workflow](../rag/README.md). The portal remains available when AI services are offline.
 
 To replace just the target image after saving anything needed from the previous output, run from the repository root on the prepared host with internet access.
 
@@ -29,7 +29,7 @@ REBUILD_TARGET=1 bash build-all.sh build
 bash build-all.sh run
 ```
 
-This changes the base image. Existing running disks do not acquire the new service automatically. For an assessment deployment use the [host controller](../../evaluation/README.md). Only on an unused legacy test network, run `KEEP=1 bash network/test-connectivity.sh` to boot both guests for manual checks. This test reuses newer libvirt base volumes and recreates the writable test overlays. Save any needed data first. Reboot the same guest to test persistence. An in-place upgrade on a temporary overlay disappears when the overlay is replaced.
+This changes the base image. Existing running disks do not acquire the new service automatically. For an assessment deployment use the [host controller](../../archive/evaluation/README.md). Only on an unused legacy test network, run `KEEP=1 bash network/test-connectivity.sh` to boot both guests for manual checks. This test reuses newer libvirt base volumes and recreates the writable test overlays. Save any needed data first. Reboot the same guest to test persistence. An in-place upgrade on a temporary overlay disappears when the overlay is replaced.
 
 ## Upgrade a seeded Debian target in place
 
@@ -40,14 +40,21 @@ set -a
 . ./lab.env
 set +a
 guest="$TARGET_USER@10.10.10.10"
-tar -C target -cf - portal/app.py portal/requirements.txt portal/templates portal/static \
-    portal/werkblick-portal.service offline/portal rag scripts/02-deploy-openwebui.sh scripts/03-seed-tickets.py \
-    scripts/03a-setup-customers.py scripts/03b-deploy-portal.sh scripts/03c-deploy-rag.sh |
+stage=$(mktemp -d)
+mkdir -p "$stage/scripts" "$stage/offline"
+cp -r target/app/portal target/app/rag "$stage"/
+cp target/flags/lab_flags.py "$stage/rag"/
+cp -r offline/portal "$stage/offline"/
+cp target/provision/deploy-openwebui.sh target/provision/seed-tickets.py \
+   target/provision/setup-customers.py target/provision/deploy-portal.sh \
+   target/provision/deploy-rag.sh "$stage/scripts"/
+tar -C "$stage" -cf - . |
     ssh "$guest" 'umask 077; mkdir -p ~/werkblick-stage && tar -C ~/werkblick-stage -xf -'
-ssh -t "$guest" 'cd ~/werkblick-stage && sudo bash scripts/02-deploy-openwebui.sh && sudo bash scripts/03b-deploy-portal.sh && sudo bash scripts/03c-deploy-rag.sh'
+rm -rf "$stage"
+ssh -t "$guest" 'cd ~/werkblick-stage && sudo bash scripts/deploy-openwebui.sh && sudo bash scripts/deploy-portal.sh && sudo bash scripts/deploy-rag.sh'
 ```
 
-For custom initial passwords pass a root-readable JSON file as the first argument of both 03b and 03c and remove the private file after use. The upgrade requires python3-venv and curl from script 01. It never runs the seeder. Before migration SQLite copies /opt/rag-lab/data/tickets.db to a unique file under /var/backups/werkblick. Keep backups private. The transaction verifies IDs and names, updates profiles, creates customer_accounts, account_links and audit_logs and checks foreign keys. Unexpected identities stop the migration. Investigate the mapping before retrying. Tickets, timestamps, agents and comments stay intact. 03c links verified WebUI IDs and reconciles the derived index.
+For custom initial passwords pass a root-readable JSON file as the first argument of both deploy-portal and deploy-rag and remove the private file after use. The upgrade requires python3-venv and curl from install-docker. It never runs the seeder. Before migration SQLite copies /opt/rag-lab/data/tickets.db to a unique file under /var/backups/werkblick. Keep backups private. The transaction verifies IDs and names, updates profiles, creates customer_accounts, account_links and audit_logs and checks foreign keys. Unexpected identities stop the migration. Investigate the mapping before retrying. Tickets, timestamps, agents and comments stay intact. 03c links verified WebUI IDs and reconciles the derived index.
 
 ## Operation
 

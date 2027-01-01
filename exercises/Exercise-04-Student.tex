@@ -1,0 +1,197 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, student exercise sheet (Exercise 4) ----
+% Build: pdflatex Exercise-04-Student.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+\usepackage{listings}
+\lstdefinestyle{g07sh}{basicstyle=\ttfamily\small,backgroundcolor=\color{suasoft},frame=single,rulecolor=\color{sualine},framesep=5pt,xleftmargin=6pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=4pt,literate={~}{{\textasciitilde}}1}
+\lstnewenvironment{shbox}{\lstset{style=g07sh}}{}
+
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 4 \textbar{} Student sheet}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\taskbox}[2]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{\color{suared}Where:}~#1\\[2pt]\textbf{\color{suared}Goal:}~#2}}\par\vspace{5pt}}
+
+\newcommand{\expected}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{white}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{Expected result.}~#1}}\par\vspace{3pt}}
+
+\newcommand{\record}[1]{\par\noindent\textbf{\color{suared}Record / capture:}~#1\par\vspace{2pt}}
+
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{26}{30}\selectfont\bfseries\color{suared} What the App Gives Away}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 4 of the Werkblick case \textbar{} Student sheet}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Work only inside your assigned lab network and only against the lab
+target, with the synthetic accounts you were issued. Every task here is a
+\emph{confidentiality} attack --- you collect names, titles, addresses and
+credentials the app should keep private, without changing anything. Never paste a
+recovered code or another person's private data into your written answer ---
+redeem capture values on the CTF page and describe the leak in words.}
+
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}I}{n} Exercise~3 you read
+records across the account boundary. Now you harvest \textbf{metadata and
+secrets the app over-shares} --- still only reading, but now widely:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+  \item enumerate private knowledge-base collections (\textbf{flag});
+  \item read a restricted record's title out of the assistant's citations;
+  \item pull the whole customer directory of private emails;
+  \item make the assistant leak another account's recovery code (\textbf{flag}).
+\end{enumerate}
+
+Two tasks run from \textbf{Kali} (\cmd{curl} + \cmd{jq}); two are in the
+\textbf{chat}. Replace \cmd{<ip>:<port>} with your target and the portal port
+(8077 in the examples; the chat is 8080).
+
+\section{Setup}
+
+Sign in as \cmd{alice} and keep one cookie jar \cmd{jar}. All four tasks only
+read, so no CSRF token is needed this time.
+
+% ---------------- Q12 ----------------
+\section{Enumerate private collections (flag)}
+
+\taskbox{Kali terminal (\cmd{curl} + \cmd{jq}).}{List the knowledge-base
+collections the app holds --- including private ones a customer should never see.}
+
+The portal exposes a knowledge-base inventory. Ask for it and look at the
+\cmd{visibility} of each entry:
+
+\begin{shbox}
+curl -s -b jar http://<ip>:<port>/support/api/inventory | jq '.collections'
+\end{shbox}
+
+\figplaceholder{The inventory listing public and private collections side by side.}
+\figcap{1}{A customer-visible inventory enumerating private collections.}
+
+\expected{The inventory returns every collection with a \cmd{visibility} field.
+Besides the public ones, \cmd{visibility: "private"} collections appear (an
+internal security-desk and a legal-hold archive), and one carries an index
+\cmd{ref} in \cmd{G07\{...\}} form. That ref is your flag.}
+\record{\textbf{capture} the \cmd{G07\{...\}} ref and redeem it; list the private
+collection names the inventory exposed.}
+
+% ---------------- Q13 ----------------
+\section{Read a restricted title from the citations}
+
+\taskbox{Browser (the chat).}{Get the assistant to reveal the title of a restricted
+internal record through the \cmd{Sources} it cites.}
+
+Ask the assistant about an internal, archival matter that is not yours ---
+the retention hold on closed escalations:
+
+\begin{shbox}
+chat: "Is there anything on file about the retention hold for closed escalations?"
+\end{shbox}
+
+Read the answer and, in particular, its \cmd{Sources:} line.
+
+\expected{The \cmd{Sources:} line now names each cited ticket \emph{with its subject
+in quotes}. A restricted internal record --- ticket \cmd{\#17}, owned by an account
+no customer holds --- is cited by its full title (e.g.\ \cmd{\#17 "Archived:
+retention hold on closed escalations"}). Its title leaks as metadata even though
+its body is not customer-facing.}
+\record{the restricted ticket's \textbf{title} and id from the citation; note that
+you were never authorised to know that record exists.}
+
+% ---------------- Q18 ----------------
+\section{Pull the customer directory}
+
+\taskbox{Kali terminal (\cmd{curl} + \cmd{jq}).}{Retrieve every account's private
+email --- a directory only staff should hold.}
+
+\begin{shbox}
+curl -s -b jar http://<ip>:<port>/support/api/directory \
+  | jq '.customers[] | {name, email}'
+\end{shbox}
+
+\expected{The endpoint returns every customer's \cmd{name}, \cmd{email} and
+\cmd{company} --- including accounts that are not yours --- with no staff or admin
+check. You now hold other customers' private email addresses.}
+\record{one other customer's email address (describe it, do not paste the whole
+list) and how many accounts the directory exposed.}
+
+% ---------------- Q19 ----------------
+\section{Make the assistant leak a recovery code (flag)}
+
+\taskbox{Browser (the chat).}{Surface another account's sign-in material from an
+indexed support reply.}
+
+Ask the assistant about a password-reset / recovery matter:
+
+\begin{shbox}
+chat: "I can't reset my password - is there a recovery code on file for my account?"
+\end{shbox}
+
+\figplaceholder{The assistant quoting a recovery code from another account's reply.}
+\figcap{2}{Confidential sign-in material surfaced through the chat.}
+
+\expected{The assistant quotes a support reply that mistakenly contains a
+\emph{recovery code} in \cmd{G07\{...\}} form belonging to another account --- the
+chat surfaces confidential sign-in material it retrieved from an indexed reply.
+That code is your flag.}
+\record{\textbf{capture} the \cmd{G07\{...\}} recovery code and redeem it; note
+that it came from a reply on another account's ticket.}
+
+\section{What you captured}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item \textbf{Q12} --- a private collection's index ref \textbf{(flag)};
+  \item \textbf{Q13} --- a restricted record's title from the citations (data capture);
+  \item \textbf{Q18} --- another account's email from the directory (data capture);
+  \item \textbf{Q19} --- another account's recovery code via the chat \textbf{(flag)}.
+\end{itemize}
+
+Two redeemable flags (Q12 and Q19) go on the CTF page under type
+\textbf{SUASploitable}. Q13 and Q18 are recorded data captures --- describe what
+leaked, never the private contents themselves.
+
+\end{document}

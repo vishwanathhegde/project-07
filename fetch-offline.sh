@@ -47,7 +47,7 @@ TARGET_PKGS="openssh-server sudo iputils-ping"
 # folder | file name | urls (tried in order) | sha256 (pinned)
 ISOS=(
   "offline/iso|debian-13.8.0-amd64-netinst.iso|https://cdimage.debian.org/cdimage/archive/13.8.0/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso|3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e"
-  "offline/iso|kali-linux-2025.2-installer-amd64.iso|https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso https://cdimage.kali.org/kali-2025.2/kali-linux-2025.2-installer-amd64.iso|5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
+  "offline/iso|kali-linux-2026.4-installer-amd64.iso|https://cdimage.kali.org/kali-2026.4/kali-linux-2026.4-installer-amd64.iso https://old.kali.org/kali-images/kali-2026.4/kali-linux-2026.4-installer-amd64.iso|d5adef136e9d94ab207dd4d12418907b839692ceb759516cd2eeb65bef7da56e"
 )
 
 echo "==> [0/5] tools needed for fetching (this machine is online)"

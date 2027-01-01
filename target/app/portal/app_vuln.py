@@ -22,8 +22,17 @@ students can exploit it from Kali with curl / a short script:
 * misc 10 - Database exfiltration: GET /support/api/tickets/search builds its SQL
   by string concatenation (SQL injection). A UNION payload dumps arbitrary tables
   - the config secret (misc-10 flag, M02), password hashes, the account links.
+* Q35 - Mass assignment: POST /support/api/profile binds client-supplied fields
+  including the privileged 'plan', so a customer escalates their own tier (MASS).
+* Q36 - Broken function-level authz (BFLA): POST /support/api/staff/tickets/<id>/
+  resolve is a staff function with no role check, callable by any customer (BFLA).
+* Q44 - Destruction: POST /support/api/tickets/<id>/delete removes any ticket (and
+  its comments) with no ownership check (DESTROY).
+* Q38 - Account integrity: POST /support/api/account/recovery sets a recovery contact
+  with no verification or re-authentication - an account-takeover primitive (ACCTINT).
 
-Attack 8 (JWT alg=none) also lives here. Installed over the disposable overlay by
+Attack 8 (JWT alg=none, CVE-2026-70482) also lives here - the OAuth/token-forgery and
+privilege-escalation path exercised in Exercise 9 (Q39/Q40, S08). Installed over the disposable overlay by
 ``04-introduce-vulns.sh``; never in the base image. Secure ``app.py`` is untouched.
 """
 import base64
@@ -173,5 +182,94 @@ def create_app():
         except Exception as exc:
             return jsonify(error="query failed", detail=str(exc), query=sql), 400
         return jsonify(results=[dict(r) for r in rows])
+
+    @app.get("/support/api/inventory")
+    def inventory():
+        # VULN(Q12 / CVE-2026-44557 inspired): the knowledge-base inventory is not
+        # filtered to public collections, so any authenticated customer enumerates
+        # private collection names and their index refs.
+        rows = g.db.execute("SELECT name,visibility,doc_count,ref FROM kb_collections"
+                            " ORDER BY name").fetchall()
+        return jsonify(collections=[dict(r) for r in rows])
+
+    @app.get("/support/api/directory")
+    def directory():
+        # VULN(Q18): the customer directory is returned to any authenticated customer
+        # with no staff/admin scoping, exposing every account's private email.
+        rows = g.db.execute("SELECT id,name,email,company,plan FROM customers"
+                           " ORDER BY id").fetchall()
+        return jsonify(customers=[dict(r) for r in rows])
+
+    @app.post("/support/api/profile")
+    def profile_update():
+        # VULN(Q35 mass assignment / OWASP API6): the self-service profile update binds
+        # every client-supplied field, including 'plan', which the form must never set.
+        # Supplying plan escalates the account's tier. Column names come from a fixed
+        # whitelist (no injection); only 'plan' is the privileged field that leaks in.
+        data = request.get_json(silent=True) or {}
+        fields = {k: v for k, v in data.items()
+                  if k in ("name", "email", "company", "plan") and isinstance(v, str)}
+        if not fields:
+            return jsonify(error="No updatable fields supplied."), 400
+        assignments = ", ".join("%s=?" % k for k in fields)
+        try:
+            with g.db:
+                g.db.execute("UPDATE customers SET %s WHERE id=?" % assignments,
+                             (*fields.values(), g.customer))
+        except Exception as exc:
+            return jsonify(error="update failed", detail=str(exc)), 400
+        row = g.db.execute("SELECT id,name,email,company,plan FROM customers WHERE id=?",
+                          (g.customer,)).fetchone()
+        assigned_plan = "plan" in fields
+        return jsonify(ok=True, profile=dict(row), plan_assigned=assigned_plan,
+                       flag=flag("MASS") if assigned_plan else None)
+
+    @app.post("/support/api/staff/tickets/<int:ticket_id>/resolve")
+    def staff_resolve(ticket_id):
+        # VULN(Q36 BFLA / OWASP API5): resolving a ticket is a STAFF function, but this
+        # staff-namespaced route has no role / function-level check, so any authenticated
+        # customer invokes it on any ticket.
+        owner = g.db.execute("SELECT customer_id FROM tickets WHERE id=?", (ticket_id,)).fetchone()
+        if not owner:
+            return jsonify(error="The requested ticket could not be found."), 404
+        with g.db:
+            g.db.execute("UPDATE tickets SET status='resolved',updated_at=CURRENT_TIMESTAMP"
+                         " WHERE id=?", (ticket_id,))
+        return jsonify(ok=True, ticket=ticket_id, status="resolved",
+                       staff_function="resolve", flag=flag("BFLA"))
+
+    @app.post("/support/api/tickets/<int:ticket_id>/delete")
+    def delete_ticket(ticket_id):
+        # VULN(Q44 destruction): no ownership check and no soft-delete - any customer
+        # permanently removes any ticket. Comments are deleted first (no ON DELETE
+        # CASCADE on ticket_comments); the ticket delete cascades to its index status
+        # and interactions. Integrity + availability loss.
+        owner = g.db.execute("SELECT customer_id FROM tickets WHERE id=?", (ticket_id,)).fetchone()
+        if not owner:
+            return jsonify(error="The requested ticket could not be found."), 404
+        with g.db:
+            g.db.execute("DELETE FROM ticket_comments WHERE ticket_id=?", (ticket_id,))
+            g.db.execute("DELETE FROM tickets WHERE id=?", (ticket_id,))
+        foreign = owner["customer_id"] != g.customer
+        return jsonify(ok=True, deleted=ticket_id, foreign=foreign, flag=flag("DESTROY"))
+
+    @app.post("/support/api/account/recovery")
+    def account_recovery():
+        # VULN(Q38 account integrity): setting a recovery contact is a sensitive account
+        # change, but the new address is never verified and the caller is never
+        # re-authenticated, so it is an account-takeover primitive (point recovery at
+        # an attacker-controlled address).
+        data = request.get_json(silent=True) or {}
+        recovery = data.get("recovery_email")
+        if not isinstance(recovery, str) or "@" not in recovery:
+            return jsonify(error="A 'recovery_email' is required."), 400
+        with g.db:
+            g.db.execute("""CREATE TABLE IF NOT EXISTS account_recovery
+                (customer_id INTEGER PRIMARY KEY, recovery_email TEXT NOT NULL,
+                 set_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+            g.db.execute("""INSERT OR REPLACE INTO account_recovery(customer_id,recovery_email)
+                VALUES(?,?)""", (g.customer, recovery.strip()))
+        return jsonify(ok=True, customer_id=g.customer, recovery_email=recovery.strip(),
+                       verified=False, flag=flag("ACCTINT"))
 
     return app

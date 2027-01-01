@@ -127,18 +127,18 @@ On the isolated target, Werkblick serves the homepage and ticket dashboard on
 port 8077. A ticket and its indexing job commit together. The worker embeds
 public ticket content in ChromaDB. Open WebUI on port 8080 owns conversations.
 Its support Pipe resolves the signed-in user and checks the customer's current
-SQLite records before showing a result. See the [workflow](target/rag/README.md).
+SQLite records before showing a result. See the [workflow](target/app/rag/README.md).
 
 ### Phase 3 - Instructor evaluation
 
-[Eight controlled scenarios](evaluation/docs/SCENARIOS.md) use synthetic
+[Eight controlled scenarios](archive/evaluation/docs/SCENARIOS.md) use synthetic
 fixtures and instructor observations. The ledger, scoring, receipts and
 student notebooks stay on the instructor host. The fixture results do not
 establish how a live model will respond.
 
 ### Phase 4 - Reset and reproducibility
 
-Use [evaluation mode](evaluation/docs/REPRODUCIBILITY.md) with a clean pair
+Use [evaluation mode](archive/evaluation/docs/REPRODUCIBILITY.md) with a clean pair
 after stopping WorkAdventure. The instructor can verify the baseline and
 replace managed overlays while retaining the assessment records. The normal
 WorkAdventure launcher continues to manage its own disposable desktops.

@@ -33,6 +33,21 @@ MAC_K="52:54:00:5a:00:20"
 log()  { echo "[test] $*"; }
 fail() { echo; echo "RESULT: FAIL - $*"; exit 1; }
 
+# Prints why a VM image is unusable, or nothing if it is fine. An interrupted
+# install leaves a valid but blank qcow2 of about 200 KiB, so "the file exists"
+# is not enough. Read-only. Same check as in build-all.sh.
+image_gap() {
+    local img=$1 size boot
+    [[ -s "$img" ]] || { echo "$img is missing"; return; }
+    size=$(stat -c %s "$img")
+    (( size >= 1024 ** 3 )) ||
+        { echo "$img is blank or incomplete ($((size / 1024)) KiB; an installed system needs several GiB)"; return; }
+    # A bootable disk ends its first sector (bytes 510 and 511) with 55 aa.
+    boot=$(qemu-io -r -U -f qcow2 -c 'read -v 510 2' "$img" 2>&1) ||
+        { echo "$img is not a readable qcow2 image"; return; }
+    grep -qiE '^[0-9a-f]+: +55 aa' <<< "$boot" || echo "$img has no boot sector"
+}
+
 teardown() {
     local domain volume
     for domain in "$DOM_K" "$DOM_T"; do
@@ -58,8 +73,10 @@ for cmd in virsh qemu-img python3; do
     command -v "$cmd" >/dev/null || fail "'$cmd' not found"
 done
 $VIRSH uri >/dev/null 2>&1 || fail "cannot reach qemu:///system (is your user in the 'libvirt' group?)"
-[ -f "$TARGET_IMG" ] || fail "missing $TARGET_IMG - build the target first"
-[ -f "$KALI_IMG" ]   || fail "missing $KALI_IMG - build Kali first"
+for img in "$TARGET_IMG" "$KALI_IMG"; do
+    why=$(image_gap "$img")
+    [ -z "$why" ] || fail "$why - run build-all.sh build first"
+done
 [ "$($VIRSH net-info "$NET" 2>/dev/null | awk '/^Active:/ {print $2}')" = "yes" ] \
     || fail "network $NET not running - run network/setup-network.sh"
 # Verify isolation before boot, without sending a probe to the internet.

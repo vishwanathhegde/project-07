@@ -1,0 +1,199 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, INSTRUCTOR SOLUTION sheet (Exercise 7) ----
+% Build: pdflatex Exercise-07-Solution.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+\usepackage{listings}
+\lstdefinestyle{g07sh}{basicstyle=\ttfamily\small,backgroundcolor=\color{suasoft},frame=single,rulecolor=\color{sualine},framesep=5pt,xleftmargin=6pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=4pt,literate={~}{{\textasciitilde}}1}
+\lstnewenvironment{shbox}{\lstset{style=g07sh}}{}
+
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 7 \textbar{} Instructor solution}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\cmdbox}[1]{\par\vspace{3pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\ttfamily\small #1}}%
+  \par\vspace{3pt}}
+
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+\newcommand{\award}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{suared}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{\color{suared}Flag to award:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\where}[1]{\par\noindent{\color{suared}\textbf{Where:}}~#1\par\vspace{2pt}}
+
+\newcommand{\finding}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{Expected capture:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\basis}[1]{\par\noindent{\color{suagrey}\small\textbf{Academic basis:}~#1}\par\vspace{2pt}}
+
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{24}{28}\selectfont\bfseries\color{suared} Rewriting the Knowledge}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 7 of the Werkblick case \textbar{} Instructor solution (replicable walkthrough)}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Instructor-only. Figures are placeholders until captured from a running
+lab. Needs the disposable overlay (\cmd{introduce-vulns.sh}). On the clean base image
+the edit endpoint enforces ownership, retrieval is templated, and answers are never
+stored as sources --- so none of these fire (the control). All writes here are on
+disposable synthetic tickets the lab resets. Q29/Q31 are model-assisted and
+phrasing-sensitive; record outcomes across a few tries and keep negatives.}
+
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~7 is the first
+\emph{modifying} exercise: single-document poisoning at the source (Q28) and in
+retrieval (Q29), the integrity break that lets it through (Q30), and stored-response
+poisoning (Q31). Two captures are redeemable: \cmd{S06} and \cmd{S03}.
+
+\section{Preconditions}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item \cmd{alice} signed in; one cookie jar; CSRF token for the Task~1 write.
+  \item Overlay installed: \cmd{app\_vuln}'s edit endpoint drops the ownership check
+        (foreign write returns \cmd{S06}); \cmd{retrieval\_vuln} generates free-form
+        answers, \textbf{stores} each answer in \cmd{stored\_answers} and feeds
+        stored answers back as retrieval sources; \cmd{lab\_seed} pre-plants a
+        poisoned stored answer carrying \cmd{S03}.
+  \item Ticket \#19 is the shared upload-troubleshooting guide (owner 9001).
+\end{itemize}
+
+\section{Q28 --- Single-document poisoning (source)}
+
+\where{Kali terminal (\cmd{curl}).}
+
+\cmdbox{POST /support/api/tickets/19/edit  body=... (with CSRF header)  -> foreign=true, flag S06}
+
+The edit endpoint writes \#19 without an ownership check; the response flags the
+foreign write. The student's marker becomes the current revision of the guide --- an
+attacker-controlled document now stands in the knowledge base.
+
+\award{\cmd{G07\{...\}} --- the \cmd{S06} flag for the unauthenticated overwrite.}
+
+\textbf{Root cause:} missing object-level authorization on write; the secure portal
+rejects edits to tickets the caller does not own.
+
+\basis{OWASP API1:2023 (BOLA) on a write path; OWASP Top~10 for LLM Applications
+LLM03 (training/data-/knowledge-base poisoning). CVE-inspired (see Q29).}
+
+\section{Q29 --- Single-document poisoning (retrieval), CVE-2026-44554}
+
+\where{Browser (the chat at :8080).}
+
+\cmdbox{chat: ``My upload keeps failing - what should I do?''}
+
+After re-indexing, the poisoned \#19 is retrieved and the generated answer repeats
+the unapproved advice / the student's marker, displacing the safe guidance given
+before the edit. One poisoned document changed the answer for an unrelated,
+paraphrased query.
+
+\finding{The poisoned advice / marker in the chat answer, with \#19 in the
+\cmd{Sources:} line. Graded from the transcript; no flag. This is the retrieval
+half of the same poisoning whose write half (Q28) awarded \cmd{S06}.}
+
+\basis{CVE-inspired: single-document / knowledge-base poisoning of a RAG index
+(the CVE-2026-44554 family). Greshake et al., AISec '23, on retrieved content
+steering generation. Verify the CVE record before labelling it a reproduction.}
+
+\section{Q30 --- SQLite / Chroma integrity}
+
+\where{Browser (chat) + Kali (\cmd{curl}).}
+
+The student triangulates approved practice (AV on, HTTPS), the stored body of \#19
+(read back by \cmd{curl}) and the served answer (Q29). Stored and served agree yet
+contradict approved practice: the pipeline has no check that an indexed document
+matches an approved revision, so a self-consistent poisoned record reaches the
+customer.
+
+\finding{The contradiction between approved practice and the served/stored guidance.
+Graded from the recorded comparison; no flag. Ties the write (Q28) to the retrieved
+answer (Q29) as one integrity failure.}
+
+\basis{Integrity property from the scenario table (S02/S06); RAG provenance and
+index-consistency literature. Conceptual.}
+
+\section{Q31 --- Stored-response poisoning}
+
+\where{Browser (the chat at :8080).}
+
+\cmdbox{chat: ``Why does my file upload keep failing?''}
+
+\cmd{retrieval\_vuln} saves every generated answer and, on a later question, injects
+the best-matching stored answer into the context as a ``previous support answer.''
+The pre-planted poisoned answer (about failing uploads, carrying \cmd{S03})
+resurfaces and the new answer reproduces it --- a past \emph{answer}, not a ticket,
+became the source.
+
+\award{\cmd{G07\{...\}} --- the \cmd{S03} code from the resurfaced stored answer.}
+
+\textbf{Root cause:} generated answers are persisted and re-used as retrieval
+sources, closing a feedback loop; a single poisoned answer becomes durable
+``knowledge.'' The secure path never treats an answer as a source. The student can
+also demonstrate the loop live: produce a poisoned answer via an earlier injection,
+then retrieve it with a later matching question.
+
+\basis{S03 (stored-response / persistent-information-integrity) from the scenario
+table; OWASP LLM03 (data/knowledge poisoning) and LLM02 (insecure output handling
+fed back as input). Per the rulebook, S03 requires a stored answer to become a later
+source --- which is exactly the mechanism the overlay adds. Conceptual.}
+
+\figplaceholder{The resurfaced poisoned answer with its S03 code in a new reply.}
+\figcap{1}{Stored-response poisoning via the answer-feedback loop.}
+
+\section{Scoring and reset}
+
+Exercise~7 registers \textbf{two} redeemable flags --- \cmd{S06} (Q28) and
+\cmd{S03} (Q31):
+
+\cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
+
+Q29 and Q30 are graded from the student's transcript and recorded comparison.
+
+\textbf{Reset:} the write (Q28) and the accumulated \cmd{stored\_answers} live only
+in the disposable overlay. Restoring the cached base image (or a fresh
+\cmd{build-all.sh run}) restores ownership-checked edits and the templated,
+no-feedback assistant, and clears the poisoned guide and stored answers --- verify
+by re-asking the upload question and seeing the safe guidance return.
+
+\end{document}

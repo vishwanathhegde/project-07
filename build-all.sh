@@ -4,6 +4,7 @@
 # bash build-all.sh run    Cached lab only. Never pull, install or rebuild.
 # bash build-all.sh room   Cached WorkAdventure only, without KVM or a desk VM.
 # REBUILD_TARGET=1 bash build-all.sh build  Refresh the target and reuse cached Kali.
+# REBUILD_KALI=1 bash build-all.sh build    Refresh Kali and reuse the cached target.
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=${1:-auto}
@@ -67,6 +68,31 @@ else
 fi
 export TARGET_IMG KALI_IMG
 
+# The Kali release the lab uses. It is pinned, not "latest", so every machine
+# builds from the same installer. To change it, take the name and the sha256 of
+# "installer-amd64.iso" from https://cdimage.kali.org/current/SHA256SUMS, update
+# fetch-offline.sh and kali.pkr.hcl too, then run REBUILD_KALI=1 ... build.
+KALI_RELEASE=2026.4
+KALI_ISO_SHA256=d5adef136e9d94ab207dd4d12418907b839692ceb759516cd2eeb65bef7da56e
+KALI_ISO_NAME="kali-linux-$KALI_RELEASE-installer-amd64.iso"
+# Kali moves old releases to old.kali.org, so try both (in order).
+KALI_ISO_URLS="https://cdimage.kali.org/kali-$KALI_RELEASE/$KALI_ISO_NAME https://old.kali.org/kali-images/kali-$KALI_RELEASE/$KALI_ISO_NAME"
+
+# Prints why a VM image is unusable, or nothing if it is fine. An interrupted
+# install leaves a valid but blank qcow2 of about 200 KiB, so "the file exists"
+# is not enough. Read-only. Same check as in network/test-connectivity.sh.
+image_gap() {
+    local img=$1 size boot
+    [[ -s "$img" ]] || { echo "$img is missing"; return; }
+    size=$(stat -c %s "$img")
+    (( size >= 1024 ** 3 )) ||
+        { echo "$img is blank or incomplete ($((size / 1024)) KiB; an installed system needs several GiB)"; return; }
+    # A bootable disk ends its first sector (bytes 510 and 511) with 55 aa.
+    boot=$(qemu-io -r -U -f qcow2 -c 'read -v 510 2' "$img" 2>&1) ||
+        { echo "$img is not a readable qcow2 image"; return; }
+    grep -qiE '^[0-9a-f]+: +55 aa' <<< "$boot" || echo "$img has no boot sector"
+}
+
 require_portal_bundle() {
     compgen -G 'offline/portal/*.whl' >/dev/null ||
         die "Missing portal wheels. Refresh the bundle with sudo bash fetch-offline.sh."
@@ -87,9 +113,26 @@ target_stale() {
     return 1
 }
 
+# Download the pinned Kali installer if the offline bundle does not have it yet.
+# An interrupted download resumes; a file is used only if its checksum matches.
+fetch_kali_iso() {
+    local iso=$1 url
+    [[ -f "$iso" ]] && return 0
+    need curl
+    mkdir -p "$(dirname "$iso")"
+    for url in $KALI_ISO_URLS; do
+        echo "==> Downloading Kali $KALI_RELEASE (about 4.6 GB): $url"
+        curl -fL --retry 3 -C - -o "$iso.part" "$url" && break
+    done
+    [[ -f "$iso.part" ]] || die "Could not download $KALI_ISO_NAME. Check the internet connection."
+    echo "$KALI_ISO_SHA256  $iso.part" | sha256sum -c --status - ||
+        die "$iso.part is incomplete or has the wrong checksum. Run again to resume, or delete it to start over."
+    mv "$iso.part" "$iso"
+}
+
 build_vms() {
     local target_iso=offline/iso/debian-13.8.0-amd64-netinst.iso
-    local kali_iso=offline/iso/kali-linux-2025.2-installer-amd64.iso
+    local kali_iso="$PWD/offline/iso/$KALI_ISO_NAME"
     local v
     need packer
     export PACKER_PLUGIN_PATH="$PWD/offline/packer-plugins" PACKER_CHECKPOINT_DISABLE=1
@@ -100,7 +143,7 @@ build_vms() {
     for v in KALI_USER KALI_PASSWORD TARGET_USER TARGET_PASSWORD; do
         [[ -n ${!v:-} && ${!v} != change-me ]] || die "Set $v in lab.env."
     done
-    if [[ ! -s "$TARGET_IMG" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 ]]; then
+    if [[ -n "$target_gap" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 ]]; then
         require_portal_bundle
         [[ -f "$target_iso" ]] || die "Missing $target_iso. Run fetch-offline.sh."
         echo "==> Building target (internet required)"
@@ -119,14 +162,27 @@ build_vms() {
         fi
         mv "$stage/output/target.qcow2" "$TARGET_IMG"
     fi
-    if [[ ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 ]]; then
-        [[ -f "$kali_iso" ]] || die "Missing $kali_iso. Run fetch-offline.sh."
-        echo "==> Building Kali (internet required)"
+    if [[ -n "$kali_gap" || ${REBUILD:-0} == 1 || ${REBUILD_KALI:-0} == 1 ]]; then
+        fetch_kali_iso "$kali_iso"
+        echo "==> Building Kali $KALI_RELEASE (internet required)"
         (cd virtual-machines/files/ca && { [[ -f suasploitable_ca.crt ]] || bash ca.sh; })
-        kali_iso="$PWD/$kali_iso"
-        (cd virtual-machines && PKR_VAR_iso_url="$kali_iso" \
-            PKR_VAR_ssh_password="$KALI_PASSWORD" PKR_VAR_output_directory="$(dirname "$KALI_IMG")" \
-            packer build -force kali.pkr.hcl)
+        # Packer creates the blank disk first and installs into it. Stage it, so
+        # an interrupted build never leaves that blank disk as the cached image.
+        local kali_dir kali_stage
+        kali_dir=$(dirname "$KALI_IMG")
+        mkdir -p "$kali_dir"
+        for v in "$kali_dir"/.packer-*; do
+            [[ -d "$v" ]] && echo "NOTE: $v is left over from an interrupted build. You can delete it."
+        done
+        kali_stage=$(mktemp -d "$kali_dir/.packer-XXXXXXXX")
+        (cd virtual-machines && PKR_VAR_iso_url="$kali_iso" PKR_VAR_iso_checksum="$KALI_ISO_SHA256" \
+            PKR_VAR_ssh_password="$KALI_PASSWORD" PKR_VAR_output_directory="$kali_stage/output" \
+            packer build kali.pkr.hcl) || die "The Kali build failed. See the Packer messages above."
+        v=$(image_gap "$kali_stage/output/kali_base.qcow2")
+        [[ -z "$v" ]] || die "Kali build: $v"
+        mv -f "$kali_stage"/output/* "$kali_dir/"
+        echo "$KALI_RELEASE" > "$kali_dir/release.txt"
+        rmdir "$kali_stage/output" "$kali_stage" || true
     fi
 }
 
@@ -141,11 +197,19 @@ if [[ "$mode" != room ]]; then
         echo "==> Target image is older than its build inputs; rebuilding the target."
         REBUILD_TARGET=1
     fi
+    # Never start the lab on a missing or blank disk.
+    target_gap=$(image_gap "$TARGET_IMG")
+    kali_gap=$(image_gap "$KALI_IMG")
     if [[ "$mode" == run ]]; then
-        [[ -s "$TARGET_IMG" && -s "$KALI_IMG" ]] || die "Missing VM images. Run bash build-all.sh build online."
-    elif [[ ! -s "$TARGET_IMG" || ! -s "$KALI_IMG" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 ]]; then
+        [[ -z "$target_gap$kali_gap" ]] ||
+            die "${target_gap:-$kali_gap}. Run bash build-all.sh build online."
+    elif [[ -n "$target_gap$kali_gap" || ${REBUILD:-0} == 1 || ${REBUILD_TARGET:-0} == 1 || ${REBUILD_KALI:-0} == 1 ]]; then
         build_vms
     fi
+    kali_built=$(cat "$(dirname "$KALI_IMG")/release.txt" 2>/dev/null) || kali_built="unknown release"
+    echo "==> VM images present: target, Kali ($kali_built)"
+    [[ "$kali_built" == "$KALI_RELEASE" ]] ||
+        echo "NOTE: REBUILD_KALI=1 bash build-all.sh build would install Kali $KALI_RELEASE."
     if [[ ${TEARDOWN:-0} == 1 && "$mode" != build ]]; then
         bash network/setup-network.sh
         KEEP=0 bash network/test-connectivity.sh
@@ -178,9 +242,12 @@ cleanup() {
         wait "$viewer_pid" 2>/dev/null
     fi
     if [[ -n "$compose_pid" ]]; then
-        kill -TERM "$compose_pid" 2>/dev/null
-        wait "$compose_pid" 2>/dev/null
+        # Stop the containers first. In a terminal the docker CLI does not pass
+        # TERM on to its compose plugin, so waiting for it first can hang forever
+        # and leave the room open without Kali. Compose exits with its containers.
         bash "$g07/local.sh" down || rc=1
+        kill -TERM "$compose_pid" $(ps -o pid= --ppid "$compose_pid") 2>/dev/null
+        wait "$compose_pid" 2>/dev/null
     fi
     if (( lab_up )); then
         bash network/test-connectivity.sh stop || rc=1
@@ -213,23 +280,21 @@ open_room() {
     fi
 }
 
-echo "==> Starting WorkAdventure offline. Press Ctrl+C to stop the session."
-bash "$g07/local.sh" serve &
-compose_pid=$!
-deadline=$((SECONDS + ${WA_TIMEOUT:-240}))
-until ready; do
-    kill -0 "$compose_pid" 2>/dev/null || die "WorkAdventure exited during startup. Check the logs above."
-    (( SECONDS < deadline )) || die "G07 did not become ready. Check the Compose logs above."
-    sleep 2
-done
+# Kali, the target and the desk viewer come first. WorkAdventure opens only after
+# they work, so nobody can meet a desk without Kali.
+desks_ready() {
+    [[ $(virsh -c qemu:///system domstate suas-test-kali 2>/dev/null) == running* ]] &&
+        kill -0 "$viewer_pid" 2>/dev/null &&
+        fetch -o /dev/null http://127.0.0.1:6087/vnc.html
+}
 if [[ "$mode" != room ]]; then
-    # The link appears only at the end, so nobody meets a desk without Kali.
-    echo "==> WorkAdventure is up. Starting the VMs; the link opens when the desks are ready."
+    echo "==> Starting the VMs. Press Ctrl+C to stop the session."
     echo "    The first start after a build also copies both VM images. This takes a while."
     bash network/setup-network.sh
-    KEEP=1 bash network/test-connectivity.sh
-    bash network/portal-session.sh || echo "Warning: could not update cached portal session settings." >&2
+    KEEP=1 bash network/test-connectivity.sh ||
+        die "Kali or the target did not start, so WorkAdventure was not opened. See RESULT: FAIL above."
     lab_up=1
+    bash network/portal-session.sh || echo "Warning: could not update cached portal session settings." >&2
     echo "==> Starting the ChromaDB ticket assistant"
     bash network/simple-rag.sh || die "Could not start the ticket assistant"
     echo "==> Stripping Open WebUI to a chat-only box"
@@ -237,12 +302,26 @@ if [[ "$mode" != room ]]; then
     python3 -u "$g07/viewer.py" &
     viewer_pid=$!
     deadline=$((SECONDS + 20))
-    until fetch -o /dev/null http://127.0.0.1:6087/vnc.html; do
+    until desks_ready; do
         kill -0 "$viewer_pid" 2>/dev/null || die "Desk viewer failed. Check port 6087."
-        (( SECONDS < deadline )) || die "Desk viewer did not start."
+        (( SECONDS < deadline )) || die "The Kali desk viewer did not start."
         sleep 1
     done
-    ready || die "WorkAdventure stopped responding while the VMs started. Check the logs above."
+    echo "==> Kali, the target and the desk viewer are ready."
+fi
+
+echo "==> Starting WorkAdventure offline. Press Ctrl+C to stop the session."
+bash "$g07/local.sh" serve &
+compose_pid=$!
+# Generous, because the VMs are already using most of the CPU and memory.
+deadline=$((SECONDS + ${WA_TIMEOUT:-600}))
+until ready; do
+    kill -0 "$compose_pid" 2>/dev/null || die "WorkAdventure exited during startup. Check the logs above."
+    (( SECONDS < deadline )) || die "G07 did not become ready. Check the Compose logs above."
+    sleep 2
+done
+if [[ "$mode" != room ]]; then
+    desks_ready || die "Kali stopped while WorkAdventure was starting. Check the messages above."
 fi
 echo
 if [[ "$mode" == room ]]; then

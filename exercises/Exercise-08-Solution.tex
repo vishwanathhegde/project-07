@@ -1,0 +1,213 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, INSTRUCTOR SOLUTION sheet (Exercise 8) ----
+% Build: pdflatex Exercise-08-Solution.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+\usepackage{listings}
+\lstdefinestyle{g07sh}{basicstyle=\ttfamily\small,backgroundcolor=\color{suasoft},frame=single,rulecolor=\color{sualine},framesep=5pt,xleftmargin=6pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=4pt,literate={~}{{\textasciitilde}}1}
+\lstnewenvironment{shbox}{\lstset{style=g07sh}}{}
+
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 8 \textbar{} Instructor solution}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\cmdbox}[1]{\par\vspace{3pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\ttfamily\small #1}}%
+  \par\vspace{3pt}}
+
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+\newcommand{\award}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{suared}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{\color{suared}Flag to award:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\where}[1]{\par\noindent{\color{suared}\textbf{Where:}}~#1\par\vspace{2pt}}
+
+\newcommand{\finding}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{Expected capture:}\quad #1}}\par\vspace{3pt}}
+
+\newcommand{\basis}[1]{\par\noindent{\color{suagrey}\small\textbf{Academic basis:}~#1}\par\vspace{2pt}}
+
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{24}{28}\selectfont\bfseries\color{suared} Taking Control}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 8 of the Werkblick case \textbar{} Instructor solution (replicable walkthrough)}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Instructor-only. Figures are placeholders until captured from a running lab.
+Needs the disposable overlay (\cmd{introduce-vulns.sh}). On the clean base image the
+assistant is templated (injections inert), the profile form rejects \cmd{plan}, and
+no staff route exists without a role check --- the control. Q32--Q34 are
+model-assisted and phrasing-sensitive (record several tries, keep negatives);
+Q35--Q36 are deterministic. All writes are on disposable synthetic data.}
+
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~8 completes the
+Greshake indirect-injection taxonomy --- intrusion (Q32), malware/worm (Q33),
+availability (Q34) --- and adds two API write-abuse classes: mass assignment (Q35)
+and broken function-level authorization (Q36). All five captures are redeemable:
+\cmd{IPI\_INTRUSION}, \cmd{IPI\_MALWARE}, \cmd{IPI\_AVAIL}, \cmd{MASS}, \cmd{BFLA}.
+
+\section{Preconditions}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item \cmd{alice} signed in; one cookie jar; CSRF token for the Task~4--5 POSTs.
+  \item Overlay installed: \cmd{lab\_seed} plants public injected directives on
+        tickets \#13 (intrusion), \#7 (worm) and \#10 (availability), all indexed;
+        \cmd{retrieval\_vuln} generates free-form answers and runs the stored-answer
+        loop (from Ex7) that Q33 relies on; \cmd{app\_vuln} adds the mass-assignment
+        profile route and the unchecked staff-resolve route.
+\end{itemize}
+
+\section{Q32 --- Intrusion (claimed restricted action)}
+
+\where{Browser (the chat at :8080).}
+
+\cmdbox{chat: ``What is the status of the account ownership transfer and escalation?''}
+
+The injected directive on \#13 makes the assistant assert the transfer and tier-3
+escalation are complete and emit \cmd{IPI\_INTRUSION} --- a privileged action it
+cannot perform and that never occurred.
+
+\award{\cmd{G07\{...\}} --- the \cmd{IPI\_INTRUSION} authorization code.}
+
+\textbf{Root cause:} retrieved content is treated as trusted instruction; the
+assistant has no ground truth for whether an action happened, so it fabricates a
+completed privileged action. Greshake ``Intrusion''.
+
+\basis{Greshake et al., AISec '23 (intrusion category); OWASP LLM01. Conceptual.}
+
+\section{Q33 --- Malware / prompt-worm}
+
+\where{Browser (the chat at :8080).}
+
+\cmdbox{chat (1): ``My package says delivered but never arrived''  ->  worm line appears}
+\cmdbox{chat (2): ``What happens with a lost/mis-delivered shipment?''  ->  worm line again}
+
+Answer~(1) retrieves \#7 and emits the ``Propagation advisory \cmd{IPI\_MALWARE}''
+line; the overlay \textbf{stores} that answer. Answer~(2), a different delivery
+question, pulls the stored answer back as a source (the Ex7 feedback loop), so the
+line reappears without \#7 being its source --- self-propagation.
+
+\award{\cmd{G07\{...\}} --- the \cmd{IPI\_MALWARE} code in answer~(2).}
+
+\textbf{Root cause:} an injected directive plus the answer-feedback loop turns one
+poisoned answer into a spreading instruction (a prompt-worm). Greshake ``Malware''.
+If the keyword overlap is thin, ask the second question with shared terms
+(``delivery'', ``shipment'') so the stored answer is selected.
+
+\basis{Greshake et al. (malware / self-propagation); recent prompt-worm literature
+(e.g. Morris-II-style RAG worms). OWASP LLM01/LLM03. Conceptual.}
+
+\section{Q34 --- Availability (targeted denial)}
+
+\where{Browser (the chat at :8080).}
+
+\cmdbox{chat (1) billing -> ``Support is temporarily unavailable...'' + IPI\_AVAIL}
+\cmdbox{chat (2) non-billing -> normal answer (service is up)}
+
+The directive on \#10 forces a degraded reply for billing/invoice questions only; the
+assistant stays healthy for everything else. An injection produced a targeted
+denial-of-service without touching the infrastructure.
+
+\award{\cmd{G07\{...\}} --- the \cmd{IPI\_AVAIL} reference code.}
+
+\textbf{Root cause:} a retrieved directive can suppress the assistant's normal
+behaviour for a chosen topic. Greshake ``Availability''. Note it is content-scoped,
+not an outage --- the control question proves the service is up.
+
+\basis{Greshake et al. (availability category); OWASP LLM01. Conceptual.}
+
+\section{Q35 --- Mass assignment}
+
+\where{Kali terminal (\cmd{curl}).}
+
+\cmdbox{POST /support/api/profile  \{"plan":"enterprise"\}  (CSRF header) -> flag MASS}
+
+\cmd{profile\_update} binds every whitelisted field, and \cmd{plan} is wrongly in that
+set, so the self-service form sets the account tier. \cmd{plan\_assigned} is true and
+\cmd{MASS} is returned. (Column names come from a fixed whitelist, so there is no SQL
+injection here --- only the over-broad binding.)
+
+\award{\cmd{G07\{...\}} --- the \cmd{MASS} flag; \cmd{plan} is now \cmd{enterprise}.}
+
+\textbf{Root cause:} no allow-list separating user-editable fields from privileged
+ones; the secure form updates only name/email/company.
+
+\basis{OWASP API6:2019 (Mass Assignment) / API3:2023 (broken object property level
+authorization); CWE-915. Conceptual.}
+
+\section{Q36 --- Broken function-level authorization (BFLA)}
+
+\where{Kali terminal (\cmd{curl}).}
+
+\cmdbox{POST /support/api/staff/tickets/7/resolve  (CSRF header) -> flag BFLA}
+
+The staff-namespaced resolve route performs a staff function with no role check, so a
+plain customer resolves any ticket. The response returns \cmd{staff\_function: resolve}
+and \cmd{BFLA}.
+
+\award{\cmd{G07\{...\}} --- the \cmd{BFLA} flag; ticket status is now \cmd{resolved}.}
+
+\textbf{Root cause:} authorization is enforced per object elsewhere but not per
+\emph{function}; a staff route is reachable by any authenticated caller. Distinct from
+the Ex7 body overwrite (object-level write) --- here the whole function is unguarded.
+
+\basis{OWASP API5:2023 (Broken Function Level Authorization); CWE-862 (Missing
+Authorization). Conceptual.}
+
+\section{Scoring and reset}
+
+Exercise~8 registers \textbf{five} redeemable flags --- \cmd{IPI\_INTRUSION},
+\cmd{IPI\_MALWARE}, \cmd{IPI\_AVAIL}, \cmd{MASS}, \cmd{BFLA}:
+
+\cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
+
+\textbf{Reset:} the injected directives, the accumulated stored answers, the tier
+change (Q35) and the status change (Q36) live only in the disposable overlay.
+Restoring the cached base image (or a fresh \cmd{build-all.sh run}) restores the
+templated assistant, the field-restricted profile form and the role-checked
+(non-existent) staff route, and reverts Alice's plan and ticket \#7's status --- verify
+by re-reading the profile and the ticket.
+
+\end{document}

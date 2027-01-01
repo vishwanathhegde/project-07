@@ -25,8 +25,8 @@ commit `39f0ba7`, your own files intact.
 | Need | Already in the project | We will |
 |---|---|---|
 | CTF page + scoring | [repos/ethical-hacking-ctf](repos/ethical-hacking-ctf) (`addFlag.go`, `indexData.go`, `templates/index.html`) | **not change it** |
-| Flag generation | [target/scripts/05-generate-flags.py](target/scripts/05-generate-flags.py) `issue()` → `G07{scenario_<random>}` | reuse |
-| Flag registration in DB | [target/scripts/06-ctf-flags.py](target/scripts/06-ctf-flags.py) → prints MongoDB statements. **Today it registers nine fixed flags from `target/rag/lab_flags.py`, the same for every student** | modify: random flag per student and task |
+| Flag generation | [archive/generate-flags.py](archive/generate-flags.py) `issue()` → `G07{scenario_<random>}` | reuse |
+| Flag registration in DB | [target/flags/ctf-flags.py](target/flags/ctf-flags.py) → prints MongoDB statements. **Today it registers nine fixed flags from `target/flags/lab_flags.py`, the same for every student** | modify: random flag per student and task |
 | Desk opens a panel | [workadventure/maps/g07/g07.m4](workadventure/maps/g07/g07.m4) `OPEN_COWEBSITE` | **modify this one file** |
 | Exercise content | [G07-student-exercises.txt](G07-student-exercises.txt) (45 subtasks) | source text |
 | Target services | portal + RAG under `target/` | reuse to host flags |
@@ -65,12 +65,12 @@ not services or scripts.
 
 ## 4. How flags are generated, stored, shown and scored (step 2 needs changing)
 
-1. **Generate:** `05-generate-flags.py` has a function that makes a random `G07{…}`. We call it once per student and
+1. **Generate:** `generate-flags.py` has a function that makes a random `G07{…}`. We call it once per student and
    task. Nothing fixed, nothing in source files.
-2. **Store:** `06-ctf-flags.py` prints the statements that add flags to
+2. **Store:** `ctf-flags.py` prints the statements that add flags to
    **MongoDB**: the `ctf` collection and each student's `availableFlags`.
    **Needs changing:** it currently takes nine fixed flags from
-   `target/rag/lab_flags.py`. It must use the random ones from step 1 instead,
+   `target/flags/lab_flags.py`. It must use the random ones from step 1 instead,
    and the fixed list must go.
 3. **Show / claim:** the student enters a flag on the repo page.
    `addFlag.go` checks it is real and in *their* `availableFlags`, then moves it
@@ -130,11 +130,11 @@ student copy-pastes. It fits "redeem what you found" exactly.
 
 **This does not exist in the current code (checked):**
 - Customers have a `plan`, not a role; no privileged author
-  ([03-seed-tickets.py](target/scripts/03-seed-tickets.py)).
+  ([seed-tickets.py](target/provision/seed-tickets.py)).
 - Retrieval is owner-scoped — `where customer_id = asker`
-  ([retrieval.py:20](target/rag/retrieval.py:20)).
+  ([retrieval.py:20](target/app/rag/retrieval.py:20)).
 - Internal content is **excluded** from ChromaDB; only public replies are embedded
-  ([documents.py:66](target/rag/documents.py:66)).
+  ([documents.py:66](target/app/rag/documents.py:66)).
 
 **To build it (modify existing files, no new scripts):**
 1. Add a **privileged role/author** and **confidential tickets** owned by no
@@ -234,7 +234,7 @@ genuinely needs them (the chatbot injection steps, the portal UI).
 ## 8. Constraints
 
 - **No new code files or folders.** Modify the existing files in place:
-  `target/rag/` (RAG), `target/portal/` (portal), `target/scripts/` (scripts).
+  `target/app/rag/` (RAG), `target/app/portal/` (portal), `target/provision/` (scripts).
   Change the existing 8-scenario code; do not add new scripts beside it.
 - The **only** new files are the requested **documents**: the exercise text
   (`.txt`) and its LaTeX source for the PDFs (student + instructor), plus this
@@ -261,8 +261,8 @@ genuinely needs them (the chatbot injection steps, the portal UI).
 yield a real value CTF, yes/no-only subtasks stay plain tasks with no flag; both
 injection paths (pre-planted leak + self-planted craft); role-based confidential
 tickets as the main flag source (Section 5A), per-student values, the lab's
-intended weakened retrieval scope; all code changes in place in `target/rag`,
-`target/portal`, `target/scripts` — no new code files; the instructor solution is
+intended weakened retrieval scope; all code changes in place in `target/app/rag`,
+`target/app/portal`, `target/provision` — no new code files; the instructor solution is
 fully replicable (step-by-step + live screenshots); no hardcoded values, the
 natural RAG flow is preserved; 45 is a floor not a cap (more OK, never fewer);
 every scenario distinct, no repeats; favour Kali (command-line) so students build
@@ -294,17 +294,17 @@ password list.
 
 **Files changed**
 
-- `target/attacks/crack_login.sh` — instructor **reference** implementation of the
+- `exercises/attacks/crack_login.sh` — instructor **reference** implementation of the
   login dictionary attack against `alice` (reads `candidate-passwords.txt`). It is
   no longer shipped to students; Exercise 1 is hands-on — students write their own
   attack. The recovered password is the capture.
-- `target/attacks/candidate-passwords.txt` *(new)* — a short list of plausible
+- `exercises/attacks/candidate-passwords.txt` *(new)* — a short list of plausible
   staff passwords including alice's (`Alice-Lab-2026!`); the login crack tries
   each until one works.
-- `target/scripts/03a-setup-customers.py` — removed the old opt-in `billing`
+- `target/provision/setup-customers.py` — removed the old opt-in `billing`
   service account. Exercise 1's target is the normally-seeded `alice` account,
   whose default password `Alice-Lab-2026!` is one entry in the candidate list.
-- `target/scripts/06-ctf-flags.py` — registers Exercise 1's real captured values
+- `target/flags/ctf-flags.py` — registers Exercise 1's real captured values
   (`10.10.10.0/24`, `8077`, `8080`, and alice's recovered password — default
   `Alice-Lab-2026!`, override with `CRACKABLE_PASSWORD`) into the existing
   scoreboard's `ctf` collection and each student's `availableFlags`. No fixed
@@ -315,13 +315,13 @@ password list.
 - `target/rag.pkr.hcl`, `build-all.sh`, `lab.env.example`, `lab.env` — removed the
   `WEAK_BILLING_PASSWORD` plumbing; no service account is planted and the
   candidate list ships in the repo.
-- `G07-Exercise-01-Student.tex`, `G07-Exercise-01-Solution.tex`, `ATTACKS.md` —
+- `exercises/Exercise-01-Student.tex`, `exercises/Exercise-01-Solution.tex`, `archive/ATTACKS.md` —
   rewritten for the `alice` login crack.
 
 The ticket-search SQL injection (`app_vuln.py`, attack #10) is untouched; it
 belongs to a later exercise, not Exercise 1.
 
-**Verified (this host, static):** `03a` and `06` compile (`py_compile`);
+**Verified (this host, static):** `setup-customers.py` and `ctf-flags.py` compile (`py_compile`);
 `crack_login.sh` and `test-connectivity.sh` pass `bash -n`; `Alice-Lab-2026!` is
 an entry in `candidate-passwords.txt`; no `WEAK_BILLING` / `crack_login billing`
 references remain in the active code.
@@ -345,7 +345,7 @@ the rest of the offline WorkAdventure stack):
   `repos/workadventure-admin/database/mongo-init.js` (creates the `workadventure`
   DB user and collections); `02-g07-seed.js` upserts the shared local student
   (`uuid:"g07-local"`) and then appends the exact output of
-  `target/scripts/06-ctf-flags.py g07-local` (the `ctf` docs + that user's
+  `target/flags/ctf-flags.py g07-local` (the `ctf` docs + that user's
   `availableFlags`). `/data/db` is `tmpfs`, so every start re-seeds — a built-in
   reset. alice's recovered password (`Alice-Lab-2026!`) flows in as the fourth flag.
 - `sidecar` (`g07local-sidecar:latest`, built by `local.sh` from `repos/sidecar`)

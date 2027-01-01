@@ -52,8 +52,8 @@ Document any change to the stack, build dependencies or database migrations.
 6. Independent instrumentation records observations. Assessment must never
    feed expected outcomes back into retrieval or generation.
 
-Start tracing in `target/portal/`, `target/rag/`, `target/scripts/` and
-`evaluation/`. Verify what the build actually deploys. Archived instructions,
+Start tracing in `target/app/portal/`, `target/app/rag/`, `target/provision/`,
+`target/flags/` and `exercises/` (old subsystem in `archive/`). Verify what the build actually deploys. Archived instructions,
 unused modules and passing fixture tests do not establish live behaviour.
 
 ## 4. Scenario objectives and evidence

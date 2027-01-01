@@ -7,18 +7,18 @@ packer {
   }
 }
 
-# ISO: default is the online Kali 2025.2 installer. build-all.sh overrides
-# PKR_VAR_iso_url with the LOCAL copy fetched once by fetch-offline.sh, so the
+# ISO: default is the online Kali 2026.4 installer. build-all.sh overrides the
+# URL and checksum with the LOCAL copy pinned in build-all.sh, so the
 # build uses no internet for the ISO (the Kali mirror is still used at build
 # time for packages - see LAB-PLAN.md, build-time internet).
 variable "iso_url" {
   type    = string
-  default = "https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso"
+  default = "https://cdimage.kali.org/kali-2026.4/kali-linux-2026.4-installer-amd64.iso"
 }
 
 variable "iso_checksum" {
   type    = string
-  default = "5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
+  default = "d5adef136e9d94ab207dd4d12418907b839692ceb759516cd2eeb65bef7da56e"
 }
 
 # Password comes from lab.env via PKR_VAR_ssh_password (build-all.sh). The
@@ -59,13 +59,15 @@ source "qemu" "kali" {
   http_port_max    = "9010"
   ssh_username     = "laboratory"
   ssh_password     = "${var.ssh_password}"
-  ssh_timeout      = "40m"
+  ssh_timeout      = "90m"
   host_port_min    = "2000"
   host_port_max    = "2010"
   vm_name          = "kali_base.qcow2"
   net_device       = "virtio-net"
   disk_interface   = "virtio"
-  boot_wait        = "5s"
+  # The installer menu starts the speech installer by itself after 30 seconds.
+  # Type well before that, or the preseed is never used and the disk stays blank.
+  boot_wait        = "10s"
   headless         = "true"
   boot_command = [
     "<down><tab>",

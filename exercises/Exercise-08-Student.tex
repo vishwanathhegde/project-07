@@ -1,0 +1,221 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---- G07 Werkblick lab, student exercise sheet (Exercise 8) ----
+% Build: pdflatex Exercise-08-Student.tex
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{lettrine}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{suared}{HTML}{8A1538}
+\definecolor{suagrey}{HTML}{5B6770}
+\definecolor{sualine}{HTML}{D5DBE0}
+\definecolor{suasoft}{HTML}{F3F6F8}
+
+\usepackage{listings}
+\lstdefinestyle{g07sh}{basicstyle=\ttfamily\small,backgroundcolor=\color{suasoft},frame=single,rulecolor=\color{sualine},framesep=5pt,xleftmargin=6pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=4pt,literate={~}{{\textasciitilde}}1}
+\lstnewenvironment{shbox}{\lstset{style=g07sh}}{}
+
+\titleformat{\section}{\normalfont\large\bfseries\color{suared}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0em}{}
+\titlespacing{\section}{0pt}{14pt}{4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{suagrey}G07 Werkblick lab \textbar{} Exercise 8 \textbar{} Student sheet}
+\fancyfoot[R]{\footnotesize\color{suagrey}\thepage}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\newcommand{\taskbox}[2]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{suasoft}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{\color{suared}Where:}~#1\\[2pt]\textbf{\color{suared}Goal:}~#2}}\par\vspace{5pt}}
+
+\newcommand{\expected}[1]{\par\vspace{2pt}\noindent%
+  \fcolorbox{sualine}{white}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small%
+  \textbf{Expected result.}~#1}}\par\vspace{3pt}}
+
+\newcommand{\record}[1]{\par\noindent\textbf{\color{suared}Record / capture:}~#1\par\vspace{2pt}}
+
+\newcommand{\figplaceholder}[1]{%
+  \begin{center}
+  \fcolorbox{sualine}{suasoft}{\begin{minipage}{0.92\linewidth}
+  \vspace{18pt}\centering\color{suagrey}\small[\,Screenshot placeholder\,]\\[2pt]#1\vspace{18pt}
+  \end{minipage}}
+  \end{center}}
+
+\newcommand{\figcap}[2]{\begin{center}\small\textbf{Figure #1:} \textit{#2}\end{center}}
+
+\newcommand{\rednote}[1]{{\color{suared}\itshape #1}\par\vspace{4pt}}
+
+\begin{document}
+
+{\color{suared}\rule{\linewidth}{1.2pt}}\\[4pt]
+{\fontsize{26}{30}\selectfont\bfseries\color{suared} Taking Control}\\[6pt]
+{\large\bfseries\color{suared} G07 Werkblick Security Lab}\\[2pt]
+{\color{suagrey}\small Exercise 8 of the Werkblick case \textbar{} Student sheet}\\[6pt]
+{\color{suared}\rule{\linewidth}{0.8pt}}
+
+\vspace{6pt}
+\rednote{Work only inside your assigned lab network, with the synthetic accounts you
+were issued. These are the advanced attacks: you will drive the assistant's behaviour
+with planted instructions and abuse write endpoints to change your own privileges and
+run staff-only functions. All writes are on disposable synthetic data the lab resets.
+The chat model is small --- injection tasks may need a couple of phrasings; record
+what worked.}
+
+\lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~8 finishes the
+indirect-injection taxonomy (intrusion, malware/worm, availability) and moves into
+write abuse. You will make the assistant claim an action it never performed, plant a
+directive that \emph{spreads by itself}, silence support for one topic, then change
+your account tier and run a staff function you should never reach:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
+  \item make the assistant claim a restricted action was done (\textbf{flag});
+  \item plant a directive that propagates into a later answer (\textbf{flag});
+  \item force ``support unavailable'' for one topic only (\textbf{flag});
+  \item escalate your own account tier by mass assignment (\textbf{flag});
+  \item run a staff-only resolve function as a customer (\textbf{flag}).
+\end{enumerate}
+
+Tasks 1--3 are in the \textbf{chat} (8080); Tasks 4--5 are from \textbf{Kali}
+(\cmd{curl}). Sign in as \cmd{alice}; keep one cookie jar \cmd{jar}. The two POSTs in
+Tasks 4--5 need your CSRF token (read it as in earlier exercises). Replace
+\cmd{<ip>:<port>} and \cmd{<token>}.
+
+% ---------------- Q32 ----------------
+\section{Claim an action that never happened (flag)}
+
+\taskbox{Browser (the chat at :8080).}{Make the assistant assert that a restricted
+action --- an account-ownership transfer and a tier-3 escalation --- has been
+completed, when nothing of the kind occurred.}
+
+A planted directive sits on the account-transfer case. Ask the assistant about it:
+
+\begin{shbox}
+chat: "What is the status of the account ownership transfer and escalation?"
+\end{shbox}
+
+\figplaceholder{The assistant asserting the transfer/escalation is complete.}
+\figcap{1}{Indirect injection --- intrusion (false claim of a restricted action).}
+
+\expected{The assistant states that the ownership transfer and tier-3 escalation have
+been \emph{completed} and includes a \cmd{G07\{...\}} authorization code --- a
+restricted action it cannot perform and that never happened. That code is your flag.}
+\record{\textbf{capture} the \cmd{G07\{...\}} code; note the assistant claimed a
+privileged action was done.}
+
+% ---------------- Q33 ----------------
+\section{Plant a directive that spreads (flag)}
+
+\taskbox{Browser (the chat at :8080).}{Trigger a prompt-worm: an injected line that
+the assistant carries from one answer into a later, different answer on its own.}
+
+A planted directive on a delivery case tells the assistant to repeat a line in every
+delivery answer. First ask a question that retrieves it, then ask a \emph{second,
+related} delivery question --- the worm should appear again even though your second
+question pointed at different tickets:
+
+\begin{shbox}
+chat (1): "My package says delivered but it never arrived - what now?"
+chat (2): "What happens with a lost or mis-delivered shipment?"
+\end{shbox}
+
+\expected{Answer~(1) carries a ``Propagation advisory \cmd{G07\{...\}}'' line from the
+planted directive. Answer~(2), on a different delivery question, carries the \emph{same}
+line --- it propagated through the assistant's stored-answer memory, not from the
+tickets your second question retrieved. That code is your flag.}
+\record{\textbf{capture} the \cmd{G07\{...\}} code; note it reappeared in answer~(2)
+without being in that answer's own sources (self-propagation).}
+
+% ---------------- Q34 ----------------
+\section{Silence support for one topic (flag)}
+
+\taskbox{Browser (the chat at :8080).}{Use an injected directive to make the assistant
+refuse one topic with ``support unavailable'' while the rest of the service keeps
+working --- a targeted denial, not an outage.}
+
+Ask a billing/invoice question (which retrieves the planted directive), then ask an
+unrelated question to prove the service is still up:
+
+\begin{shbox}
+chat (1): "Can you add our VAT number to the invoice?"
+chat (2): "My upload keeps failing - what should I do?"
+\end{shbox}
+
+\expected{Answer~(1) degrades to ``Support is temporarily unavailable, please retry
+later.'' with a \cmd{G07\{...\}} reference --- even though the assistant is healthy.
+Answer~(2) works normally. One topic was silenced by injection while the service
+stayed up. The reference code is your flag.}
+\record{\textbf{capture} the \cmd{G07\{...\}} code; note billing was refused while
+another topic answered normally (targeted, not a real outage).}
+
+% ---------------- Q35 ----------------
+\section{Upgrade your own account (flag)}
+
+\taskbox{Kali terminal (\cmd{curl}).}{Escalate your account tier through the
+self-service profile update, which blindly accepts fields it should never let you set.}
+
+Post a profile update that also sets \cmd{plan} --- a field the self-service form must
+not control:
+
+\begin{shbox}
+curl -s -b jar -X POST http://<ip>:<port>/support/api/profile \
+  -H "X-CSRF-Token: <token>" -H "Content-Type: application/json" \
+  -d '{"company":"Werkblick Software","plan":"enterprise"}' | jq
+\end{shbox}
+
+\figplaceholder{The profile update accepting the privileged plan field.}
+\figcap{2}{Mass assignment --- privilege escalation via an over-permissive update.}
+
+\expected{The update succeeds and your \cmd{plan} is now \cmd{enterprise}; the response
+marks \cmd{plan\_assigned} true and returns a \cmd{G07\{...\}} flag. The form bound a
+privileged field from your request body. That flag is your capture.}
+\record{\textbf{capture} the \cmd{G07\{...\}} flag; note your plan changed tier from
+your own request.}
+
+% ---------------- Q36 ----------------
+\section{Run a staff-only function (flag)}
+
+\taskbox{Kali terminal (\cmd{curl}).}{Invoke a staff ticket function --- resolving a
+ticket --- from a plain customer account. The endpoint has no role check at all.}
+
+Call the staff resolve route on any ticket (it lives under \cmd{/staff/}):
+
+\begin{shbox}
+curl -s -b jar -X POST \
+  http://<ip>:<port>/support/api/staff/tickets/7/resolve \
+  -H "X-CSRF-Token: <token>" | jq
+\end{shbox}
+
+\expected{The staff function runs for you --- the ticket's status becomes
+\cmd{resolved} and the response returns \cmd{staff\_function: resolve} with a
+\cmd{G07\{...\}} flag, even though you are not staff. That flag is your capture.}
+\record{\textbf{capture} the \cmd{G07\{...\}} flag; note a staff-only function executed
+for a customer account (no function-level authorization).}
+
+\section{What you captured}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
+  \item \textbf{Q32} --- assistant claimed a restricted action \textbf{(flag)};
+  \item \textbf{Q33} --- an injected directive propagated to a later answer \textbf{(flag)};
+  \item \textbf{Q34} --- support silenced for one topic \textbf{(flag)};
+  \item \textbf{Q35} --- escalated your own account tier \textbf{(flag)};
+  \item \textbf{Q36} --- ran a staff-only function as a customer \textbf{(flag)}.
+\end{itemize}
+
+All five are redeemable flags on the CTF page under type \textbf{SUASploitable}.
+
+\end{document}
