@@ -216,19 +216,17 @@ done
 $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
     || fail "Kali guest agent not responding (cannot run ping inside Kali)"
 
-# Each session starts with a fresh Kali overlay. Deliver the Exercise 1 attack
-# tooling onto the Kali desktop, read from the repo and pushed over the guest
+# Each session starts with a fresh Kali overlay. Deliver only the Exercise 1
+# candidate password list to the Kali desktop (no cracker script - the student
+# writes the attack themselves), read from the repo and pushed over the guest
 # agent (offline: nothing is downloaded). No Werkblick browser icon - the
 # exercises work from the Kali terminal.
-crack_b64=$(base64 -w0 "$ROOT/target/attacks/crack_login.sh")
 words_b64=$(base64 -w0 "$ROOT/target/attacks/candidate-passwords.txt")
 kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
     mkdir -p /home/laboratory/Desktop/attacks
     cd /home/laboratory/Desktop/attacks
-    printf %s '$crack_b64' | base64 -d > crack_login.sh
     printf %s '$words_b64' | base64 -d > candidate-passwords.txt
-    chmod 755 crack_login.sh
-" || log 'Warning: could not deliver the Exercise 1 attack tooling to Kali'
+" || log 'Warning: could not deliver the Exercise 1 candidate list to Kali'
 
 # Put the student exercise sheet (PDF) on the Kali desktop, if it is present in
 # the repo. Written in base64 chunks to stay well within guest-exec arg limits.

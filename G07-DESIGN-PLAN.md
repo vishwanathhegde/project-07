@@ -294,9 +294,10 @@ password list.
 
 **Files changed**
 
-- `target/attacks/crack_login.sh` — online dictionary attack against the portal
-  login; now targets the `alice` customer account and reads the bundled
-  `candidate-passwords.txt`. The recovered password is the capture.
+- `target/attacks/crack_login.sh` — instructor **reference** implementation of the
+  login dictionary attack against `alice` (reads `candidate-passwords.txt`). It is
+  no longer shipped to students; Exercise 1 is hands-on — students write their own
+  attack. The recovered password is the capture.
 - `target/attacks/candidate-passwords.txt` *(new)* — a short list of plausible
   staff passwords including alice's (`Alice-Lab-2026!`); the login crack tries
   each until one works.
@@ -309,8 +310,8 @@ password list.
   scoreboard's `ctf` collection and each student's `availableFlags`. No fixed
   `lab_flags` tokens.
 - `network/test-connectivity.sh` — removes the Werkblick browser icon and instead
-  delivers `crack_login.sh` + `candidate-passwords.txt` to `~/Desktop/attacks/`
-  on Kali each run, offline over the guest agent.
+  delivers only `candidate-passwords.txt` (the wordlist) to `~/Desktop/attacks/`
+  on Kali each run, offline over the guest agent. No cracker script is delivered.
 - `target/rag.pkr.hcl`, `build-all.sh`, `lab.env.example`, `lab.env` — removed the
   `WEAK_BILLING_PASSWORD` plumbing; no service account is planted and the
   candidate list ships in the repo.
