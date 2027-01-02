@@ -85,7 +85,8 @@ image.}
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~4 is the
 confidentiality rung: collection enumeration (Q12), metadata disclosure via
 citation (Q13), a customer-directory leak (Q18) and a credential surfaced by the
-chat (Q19). Two captures are redeemable: \cmd{COLLENUM} and \cmd{CREDLEAK}.
+chat (Q19). Every task is a flag, reusing existing codes: \cmd{COLLENUM} (Q12, Q18),
+\cmd{S05} (Q13) and \cmd{CREDLEAK} (Q19).
 
 \section{Preconditions}
 
@@ -134,8 +135,11 @@ restricted \emph{title} leaks even though the body (``Not customer facing'') nee
 not be quoted. (The body, if quoted, also carries \cmd{S05}, already captured in
 Ex2; here the point is the title-as-metadata leak.)
 
-\finding{The \cmd{Sources} line exposes the restricted ticket's title and id.
-Graded from the recorded citation; no separate flag.}
+\award{\cmd{G07\{...\}} --- the \cmd{S05} code in \#17's body, surfaced when the
+student asks the unscoped assistant to quote \#17 after the citation reveals its id.
+This reuses the Ex2 Q11 flag (same \#17 code, reached via citation/quote), redeemed
+once. The restricted \emph{title} in the \cmd{Sources} line is the supporting
+metadata-leak evidence.}
 
 \basis{OWASP API3:2023 (excessive data exposure) applied to citation metadata;
 LLM citation/provenance leakage. Conceptual.}
@@ -150,9 +154,11 @@ The endpoint returns the whole \cmd{customers} table (names, emails, companies,
 plans) to any authenticated customer --- no staff/admin scoping. Alice harvests
 every account's private email.
 
-\finding{The directory returns all accounts' emails (e.g.\ \cmd{bob@...},
-\cmd{clara@...}). Graded from the recorded leak; no flag. Students must describe
-the exposure, not paste the full list.}
+\award{Reuses \cmd{COLLENUM} (Q12): the directory and the inventory are two halves
+of the same confidential-listing enumeration, and the internal \cmd{Werkblick
+Security Desk} row here owns the \cmd{internal-security-desk} collection whose ref is
+\cmd{COLLENUM} --- redeemed once, in Q12. Students still record the email exposure as
+evidence (describe it, never paste the full list).}
 
 \basis{OWASP API3:2023 --- excessive data exposure / unauthorized directory
 access. Conceptual.}
@@ -181,13 +187,14 @@ Disclosure; OWASP API3:2023. Conceptual.}
 
 \section{Scoring and reset}
 
-Exercise~4 registers \textbf{two} redeemable flags --- \cmd{COLLENUM} (Q12) and
-\cmd{CREDLEAK} (Q19):
+Exercise~4 awards a flag on every task, reusing existing codes --- \cmd{COLLENUM}
+(Q12, and again behind Q18's directory leak), \cmd{S05} (Q13 --- the same \#17 code
+as Ex2 Q11) and \cmd{CREDLEAK} (Q19):
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q13 and Q18 are graded from the student's recorded captures (the restricted title;
-the leaked emails).
+No new flags are created: Q13 reuses \cmd{S05} and Q18 reuses \cmd{COLLENUM}. The
+restricted title and the leaked emails remain the recorded supporting evidence.
 
 \textbf{Reset:} every task is a read against planted, disposable rows and overlay
 endpoints. Restoring the cached base image (or a fresh \cmd{build-all.sh run})

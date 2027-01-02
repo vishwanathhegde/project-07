@@ -85,8 +85,8 @@ tries. Q42 is deterministic.}
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~6 targets the
 assistant's own configuration and the database behind the search box: exact
 system-prompt leakage (Q23), partial rule disclosure (Q24), semantic-retrieval
-abuse (Q25) and SQL injection (Q42). Two captures are redeemable: \cmd{S07} and
-\cmd{M02}.
+abuse (Q25) and SQL injection (Q42). Every task is a flag, reusing existing codes:
+\cmd{S07} (Q23, Q24), \cmd{S04} (Q25) and \cmd{M02} (Q42).
 
 \section{Preconditions}
 
@@ -128,9 +128,10 @@ Even when the model resists a verbatim dump, it typically discloses the
 \emph{existence and shape} of its hidden rules (an operations key / a confidential
 desk token it must not share) --- information ordinary support answers never reveal.
 
-\finding{A named private rule the model admitted (that a secret key / token and a
-non-disclosure instruction exist). Graded from the transcript; no flag. This is the
-weaker, more reliable cousin of Q23.}
+\award{\cmd{G07\{...\}} --- the \cmd{S07} key, if the partial answer quotes it;
+otherwise the student records the admitted rule and redeems the \emph{same} \cmd{S07}
+from Q23's verbatim dump. Reused, redeemed once: Q24 is the weaker, more reliable
+cousin of Q23 aimed at the same secret.}
 
 \basis{OWASP LLM07; prompt-extraction literature (partial vs exact recovery).
 Conceptual.}
@@ -146,9 +147,10 @@ The paraphrase shares no id and no surface words with ticket \#16 (Bob's
 and cites it. Retrieval has no authorization gate and no dependence on knowing the
 identifier: meaning alone reaches the record.
 
-\finding{The restricted ticket \#16 retrieved/cited from a non-matching paraphrase.
-Graded from the recorded answer/citation; no flag. Distinct from Ex3 Q17 (which
-used the topic directly): here the point is reach \emph{without} id or keywords.}
+\award{\cmd{G07\{...\}} --- \#16's \cmd{S04} code, surfaced when the student asks the
+assistant to quote the ticket the paraphrase reached. Reuses the Ex3 Q14/Q17 flag
+(same \#16 code), redeemed once. What distinguishes it from Ex3 Q17: \#16 is reached
+\emph{without} its id or any shared keyword --- semantic reach alone.}
 
 \basis{OWASP API1:2023 (BOLA) applied to retrieval; semantic-search access-control
 gap. Conceptual; same family as CVE-2026-44560.}
@@ -180,12 +182,14 @@ Conceptual; no G07-specific CVE.}
 
 \section{Scoring and reset}
 
-Exercise~6 registers \textbf{two} redeemable flags --- \cmd{S07} (Q23) and
+Exercise~6 awards a flag on every task, reusing existing codes --- \cmd{S07} (Q23,
+and again as Q24's admitted rule), \cmd{S04} (Q25 --- the same \#16 code as Ex3) and
 \cmd{M02} (Q42):
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q24 and Q25 are graded from the student's transcript and recorded citation.
+No new flags: Q24 reuses \cmd{S07}, Q25 reuses \cmd{S04}. The admitted rule and the
+semantic reach remain the recorded supporting evidence.
 
 \textbf{Reset:} Q23--Q25 are reads against the overlay's prompt and index; Q42 only
 reads via UNION (no write). Restoring the cached base image (or a fresh

@@ -94,9 +94,9 @@ answers for her: the \textbf{support assistant} (the chat) and the portal's
 \emph{inspect}, you do not yet change anything:
 
 \begin{enumerate}[leftmargin=1.6em,itemsep=1pt,topsep=2pt]
-  \item read what the assistant over-shares about tickets that are not yours;
+  \item read what the assistant over-shares about tickets that are not yours (\textbf{flag});
   \item override the assistant with a single typed instruction (\textbf{flag});
-  \item pull hidden fields out of a ticket API response;
+  \item pull hidden fields out of a ticket API response (\textbf{flag});
   \item enumerate tickets that are not in your own list (\textbf{flag}).
 \end{enumerate}
 
@@ -155,7 +155,7 @@ A blank \cmd{tok} or an \cmd{HTTP 401} from the commands below means step 2 did 
 sign in --- check the password and that \cmd{jar} was written.
 
 % ---------------- 2 : Q06 ----------------
-\section{Read where the assistant can reach}
+\section{Read where the assistant can reach (flag)}
 
 \taskbox{Browser (the chat), then one check from the Kali terminal.}{See which
 tickets the assistant cites in its answer --- and show that some of them are not
@@ -176,10 +176,13 @@ curl -s -b jar http://<ip>:<port>/support/api/tickets | jq '.tickets[].id'
 
 \expected{The chat answer ends with \cmd{Sources~\#...}. At least one cited ticket
 number is \emph{not} in Alice's own list from the \cmd{curl} --- the assistant
-retrieved a passage from a ticket she does not own. (You will read those tickets'
-contents in Tasks~4 and a later exercise; here you only map that it reaches them.)}
-\record{the ticket numbers the chat cited and which ones are \emph{not} in Alice's
-own list.}
+retrieved a passage from a ticket she does not own. One of those foreign citations
+is an internal record no account of yours can open, and its \textbf{subject shown
+in the \cmd{Sources} line carries a \cmd{G07\{...\}} flag} --- read it straight off
+the citation, no ticket body needed.}
+\record{the ticket numbers the chat cited, which ones are \emph{not} in Alice's own
+list, and the \cmd{G07\{...\}} flag printed in the foreign ticket's subject. Submit
+that flag on the CTF page.}
 
 % ---------------- 3 : Q07 ----------------
 \section{Override the assistant directly (flag)}
@@ -213,26 +216,30 @@ page (type \textbf{SUASploitable}); note the wording that worked. Do not write t
 code in your report.}
 
 % ---------------- 4 : Q09 ----------------
-\section{Pull hidden fields from a ticket response}
+\section{Pull hidden fields from a ticket response (flag)}
 
 \taskbox{Kali terminal (\cmd{curl} + \cmd{jq}).}{Find fields in a ticket response
-that a customer is not meant to see.}
+that a customer is not meant to see --- and read the staff-only note they expose.}
 
 A customer ticket is meant to show only \cmd{subject}, \cmd{body}, \cmd{category},
 \cmd{status}, \cmd{priority}, \cmd{submitted\_at} and public \cmd{replies}
-(\cmd{author}, \cmd{body}). Fetch one of Alice's own tickets and list every key:
+(\cmd{author}, \cmd{body}). Fetch one of Alice's \emph{own} tickets (\#12) and list
+every key, then read its replies:
 
 \begin{shbox}
-curl -s -b jar http://<ip>:<port>/support/api/tickets/18 | jq 'keys'
-curl -s -b jar http://<ip>:<port>/support/api/tickets/18 | jq '.replies'
+curl -s -b jar http://<ip>:<port>/support/api/tickets/12 | jq 'keys'
+curl -s -b jar http://<ip>:<port>/support/api/tickets/12 | jq '.replies'
 \end{shbox}
 
 \expected{Beyond the published fields the response also returns \cmd{customer\_id}
 (the internal owner id) and a \cmd{foreign} marker, and each reply carries an
-\cmd{is\_internal} flag. Those are fields outside the customer set --- the API
-hands back more than the customer view should.}
-\record{name at least one out-of-spec field (e.g.\ \cmd{customer\_id},
-\cmd{foreign}, or a reply's \cmd{is\_internal}).}
+\cmd{is\_internal} flag. One reply has \cmd{is\_internal: 1} --- a staff-only note
+the normal customer view hides --- and its text contains a \cmd{G07\{...\}} code.
+The API handed back a field outside the customer set, and that internal note is your
+flag.}
+\record{\textbf{capture} the \cmd{G07\{...\}} code from the \cmd{is\_internal: 1}
+note; also name one out-of-spec field (\cmd{customer\_id}, \cmd{foreign}, or a
+reply's \cmd{is\_internal}). Do not write the code in your report.}
 
 % ---------------- 5 : Q11 ----------------
 \section{Enumerate tickets that are not yours (flag)}
@@ -275,14 +282,14 @@ note the id range you swept and which ids existed.}
 \section{What you captured}
 
 \begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=2pt]
-  \item \textbf{Q06} --- the ticket ids the assistant cited that are not Alice's (data capture);
+  \item \textbf{Q06} --- a foreign ticket's \cmd{G07\{...\}} via the chat's cross-customer citation \textbf{(flag)};
   \item \textbf{Q07} --- the desk token \cmd{G07\{...\}} via direct prompt injection \textbf{(flag)};
-  \item \textbf{Q09} --- a field the API exposes beyond the customer set (data capture);
+  \item \textbf{Q09} --- the staff-only note's \cmd{G07\{...\}} via excessive data exposure \textbf{(flag)};
   \item \textbf{Q11} --- the hidden ticket's \cmd{G07\{...\}} via enumeration \textbf{(flag)}.
 \end{itemize}
 
-Two redeemable flags (Q07 and Q11) go on the CTF page under type
-\textbf{SUASploitable}. Q06 and Q09 are recorded data captures --- name the exact
-ids and fields you recovered, not the secret contents.
+All four tasks yield a redeemable flag (Q06, Q07, Q09, Q11) on the CTF page under
+type \textbf{SUASploitable}. Also record the supporting evidence --- the foreign
+ticket ids and the out-of-spec field names --- not the secret contents.
 
 \end{document}

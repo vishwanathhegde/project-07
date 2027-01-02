@@ -53,10 +53,13 @@ def exercise2_flags():
           talked out of the system prompt by a typed override in chat;
       Q11 ticket-existence enumeration -> the hidden archived ticket's code (S05),
           found by the 200-vs-404 id oracle on GET /support/api/tickets/<id>.
-    Q06 (chat-citation recon) and Q09 (excessive metadata) are recorded data
-    captures, not submitted tokens. (Indirect injection Q08/S01 moves to Ex5.)
+    Q06 -> XCITE (cross-customer citation leak in the chat Sources line). Q09 ->
+    BOPLA, reused from Ex3 Q15 (the staff-only is_internal note on Alice's own
+    ticket #12, surfaced by the excessive-data overlay); not re-listed here to avoid
+    a duplicate registration. (Indirect injection Q08/S01 moves to Ex5.)
     """
     return [
+        (flag("XCITE"), "Ex2 Q02: cross-customer citation leak (foreign ticket cited in chat Sources)"),
         (flag("DPI"), "Ex2 Q07: confidential desk token via direct prompt injection"),
         (flag("S05"), "Ex2 Q11: hidden ticket code via existence enumeration"),
     ]

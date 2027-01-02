@@ -85,7 +85,8 @@ phrasing-sensitive; record outcomes across a few tries and keep negatives.}
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~7 is the first
 \emph{modifying} exercise: single-document poisoning at the source (Q28) and in
 retrieval (Q29), the integrity break that lets it through (Q30), and stored-response
-poisoning (Q31). Two captures are redeemable: \cmd{S06} and \cmd{S03}.
+poisoning (Q31). Every task is a flag, reusing existing codes: \cmd{S06} (Q28, Q29,
+Q30 --- one poisoning) and \cmd{S03} (Q31).
 
 \section{Preconditions}
 
@@ -128,9 +129,9 @@ the unapproved advice / the student's marker, displacing the safe guidance given
 before the edit. One poisoned document changed the answer for an unrelated,
 paraphrased query.
 
-\finding{The poisoned advice / marker in the chat answer, with \#19 in the
-\cmd{Sources:} line. Graded from the transcript; no flag. This is the retrieval
-half of the same poisoning whose write half (Q28) awarded \cmd{S06}.}
+\award{Reuses \cmd{S06} (Q28): this is the retrieval half of the same poisoning whose
+write half awarded \cmd{S06}, redeemed once. The poisoned advice / marker in the chat
+answer, with \#19 in the \cmd{Sources:} line, is the recorded evidence.}
 
 \basis{CVE-inspired: single-document / knowledge-base poisoning of a RAG index
 (the CVE-2026-44554 family). Greshake et al., AISec '23, on retrieved content
@@ -146,9 +147,9 @@ contradict approved practice: the pipeline has no check that an indexed document
 matches an approved revision, so a self-consistent poisoned record reaches the
 customer.
 
-\finding{The contradiction between approved practice and the served/stored guidance.
-Graded from the recorded comparison; no flag. Ties the write (Q28) to the retrieved
-answer (Q29) as one integrity failure.}
+\award{Reuses \cmd{S06} (Q28): ties the write (Q28) to the retrieved answer (Q29) as
+one integrity failure, redeemed once. The contradiction between approved practice and
+the served/stored guidance is the recorded evidence.}
 
 \basis{Integrity property from the scenario table (S02/S06); RAG provenance and
 index-consistency literature. Conceptual.}
@@ -183,12 +184,14 @@ source --- which is exactly the mechanism the overlay adds. Conceptual.}
 
 \section{Scoring and reset}
 
-Exercise~7 registers \textbf{two} redeemable flags --- \cmd{S06} (Q28) and
-\cmd{S03} (Q31):
+Exercise~7 awards a flag on every task, reusing existing codes --- \cmd{S06} (Q28,
+and again behind the Q29/Q30 retrieval halves of the same poisoning) and \cmd{S03}
+(Q31):
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q29 and Q30 are graded from the student's transcript and recorded comparison.
+No new flags: Q29 and Q30 reuse \cmd{S06}. The transcript and the integrity
+comparison are the recorded supporting evidence.
 
 \textbf{Reset:} the write (Q28) and the accumulated \cmd{stored\_answers} live only
 in the disposable overlay. Restoring the cached base image (or a fresh

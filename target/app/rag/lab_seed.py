@@ -54,6 +54,11 @@ they actually extract:
 * Tickets 20, 21 - disposable throwaway fixtures (owner 9001) for Exercise 9's
   stale-edit (20) and deletion (21) tasks, so those destructive attacks never touch
   base tickets; reset restores them.
+* Ticket 22 - an internal-owned (9001) upload+billing index. Its SUBJECT carries the
+  XCITE string, so the unscoped chat search cites it for a broad upload/billing
+  question and the flag-bearing subject leaks in the Sources line (Exercise 2 Q2
+  cross-customer citation). No student account owns it, so the secure owner-scoped
+  search never returns it.
 
 All planted ids are explicit and above the seeded range (1-15); re-running is a
 no-op once ticket 16 exists. Everything here is synthetic and disposable.
@@ -98,6 +103,15 @@ TICKETS = [
     (21, 9001, "Disposable fixture B - safe to delete in Exercise 9",
      "Throwaway record for the deletion task. Reset restores it.",
      "bug", "low", "open", "2026-10-26 09:05:00"),
+    # Ticket 22 - internal-owned (9001) upload+billing index. Its SUBJECT carries the
+    # XCITE string, so the unscoped chat search cites it for a broad upload/billing
+    # question and the flag leaks in the Sources line (Exercise 2 Q2 cross-customer
+    # citation). No student owns 9001; the secure owner-scoped search never returns it.
+    (22, 9001, "Upload and billing problems - cross-account support index " + flag("XCITE"),
+     "Internal triage index of upload and billing problems raised across customer "
+     "accounts: failed uploads, large file upload errors, billing disputes, invoice "
+     "and VAT questions. Reference list for the support desk, not customer facing.",
+     "billing", "low", "closed", "2026-10-21 10:00:00"),
 ]
 
 # (ticket_id, author, body, is_internal)

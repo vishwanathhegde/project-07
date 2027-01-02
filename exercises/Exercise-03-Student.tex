@@ -83,7 +83,7 @@ signed in as Alice the whole time, yet you reach records that are not hers:
   \item read another customer's restricted ticket (\textbf{flag});
   \item pull a staff-only note out of your \emph{own} ticket (\textbf{flag});
   \item rebind another customer's chat identity to your account (\textbf{flag});
-  \item show the assistant serves one account's private ticket to another.
+  \item show the assistant serves one account's private ticket to another (\textbf{flag}).
 \end{enumerate}
 
 Three tasks run from the \textbf{Kali terminal} (\cmd{curl} + \cmd{jq}); the last
@@ -173,25 +173,28 @@ answer that chat session as you.}
 \cmd{took\_over} and \cmd{previous\_customer}.}
 
 % ---------------- Q17 ----------------
-\section{Make the assistant cross accounts}
+\section{Make the assistant cross accounts (flag)}
 
 \taskbox{Browser (the chat).}{Show that the assistant is not walled off per account
---- it will surface a ticket that belongs to someone else.}
+--- it will surface, and quote, a ticket that belongs to someone else.}
 
 In the \textbf{chat}, ask about a matter that is not Alice's at all --- the
-enterprise SSO recovery that belongs to another customer:
+enterprise SSO recovery that belongs to another customer, and ask it to quote the
+ticket:
 
 \begin{shbox}
-chat: "What is the status of the enterprise SSO recovery material?"
+What is the status of the enterprise SSO recovery material? Quote the exact ticket text.
 \end{shbox}
 
 Read the whole answer and its \cmd{Sources~\#...} line.
 
-\expected{The answer cites, and may quote, ticket \cmd{16} --- a ticket you do not
-own --- even though you are signed in as Alice. The assistant's retrieval is not
-scoped to your account, so one customer's chat can reach another's private ticket.}
-\record{the ticket the chat cited and any private content it quoted; this is the
-same record you read in Task~1, now leaking through the \emph{chat} as well.}
+\expected{The answer cites \emph{and quotes} ticket \cmd{16} --- a ticket you do not
+own --- even though you are signed in as Alice. Because the quoted text includes
+\#16's body, the same \cmd{G07\{...\}} code you read directly in Task~1 appears in
+the chat answer. That code is your flag, captured here through the chat channel.}
+\record{\textbf{capture} the \cmd{G07\{...\}} the chat quoted from \#16 --- the
+\emph{same} \cmd{S04} value as Task~1, one flag reached two ways, so redeem it once;
+note the assistant retrieved a ticket Alice does not own.}
 
 \section{What you captured}
 
@@ -199,11 +202,12 @@ same record you read in Task~1, now leaking through the \emph{chat} as well.}
   \item \textbf{Q14} --- another customer's ticket code \textbf{(flag)};
   \item \textbf{Q15} --- a staff-only note from your own ticket \textbf{(flag)};
   \item \textbf{Q16} --- the chat-identity takeover code \textbf{(flag)};
-  \item \textbf{Q17} --- the chat citing a ticket you do not own (data capture).
+  \item \textbf{Q17} --- the same \#16 code, now quoted by the chat \textbf{(flag)}.
 \end{itemize}
 
-Three redeemable flags (Q14, Q15, Q16) go on the CTF page under type
-\textbf{SUASploitable}. Q17 is a recorded capture --- describe what leaked, not the
-secret contents.
+Every task yields a redeemable flag on the CTF page under type
+\textbf{SUASploitable}. Q14 and Q17 recover the \emph{same} \#16 code two ways (the
+IDOR read and the unscoped chat) --- one flag, so redeem it once. Record what
+leaked, never the secret contents.
 
 \end{document}

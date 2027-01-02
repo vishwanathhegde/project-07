@@ -85,8 +85,9 @@ such); the rest are conceptual.}
 
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}T}{he} finale covers
 destruction (Q44), a lost-update integrity gap (Q37), OAuth/token forgery (Q39), the
-full scope of that auth bypass (Q40) and account-integrity takeover (Q38). Three
-captures are redeemable: \cmd{DESTROY}, \cmd{S08}, \cmd{ACCTINT}.
+full scope of that auth bypass (Q40) and account-integrity takeover (Q38). Every task
+is a flag, reusing existing codes: \cmd{DESTROY} (Q44), \cmd{S06} (Q37), \cmd{S08}
+(Q39, Q40) and \cmd{ACCTINT} (Q38).
 
 \section{Preconditions}
 
@@ -127,9 +128,11 @@ The edit endpoint carries no version token or \cmd{If-Match}; each write is acce
 unconditionally, so a client working from an old copy overwrites an intervening edit
 with no conflict (409/412) raised. ``rev2'' is lost.
 
-\finding{The lost update: the intervening rev2 is gone though the attacker never read
-it. Graded from the recorded sequence; no flag. Distinct from the Ex7 poisoning
-(content), this is the \emph{concurrency} integrity gap.}
+\award{\cmd{G07\{...\}} --- \cmd{S06}: fixture \#20 is owned by the internal desk, so
+each stale edit is a foreign write and the edit endpoint returns \cmd{S06} (the same
+unauthenticated-write flag as Ex7 Q28), redeemed once. The lost update --- rev2 gone
+though the attacker never read it --- is the recorded evidence of the concurrency gap,
+distinct from the Ex7 content poisoning.}
 
 \basis{CWE-362 (race / concurrent execution using shared resource) and the absence of
 optimistic concurrency control (ETag/If-Match, RFC 7232). Conceptual.}
@@ -164,9 +167,10 @@ Because the signature is never checked, both the identity (\cmd{sub}) and the ro
 attacker-chosen: the forged token can impersonate any principal at any privilege, not
 only the caller. This is the escalation scope behind Q39's flag.
 
-\finding{A token claiming another customer + admin accepted. Graded from the
-transcript; no separate flag. Shows the bypass is total (identity and role both
-forged), which is the point students should articulate.}
+\award{\cmd{G07\{...\}} --- \cmd{S08} again: the admin console returns the same flag
+for the other-identity token, so Q40 reuses Q39's \cmd{S08}, redeemed once. The point
+to articulate: the bypass is total --- identity (\cmd{sub}) and role both forged, not
+only the caller's own.}
 
 \basis{CWE-347 / CWE-287 (improper authentication); OWASP API2:2023. Conceptual
 extension of Q39.}
@@ -192,12 +196,14 @@ re-authentication.
 
 \section{Scoring and reset --- end of the case}
 
-Exercise~9 registers \textbf{three} redeemable flags --- \cmd{DESTROY} (Q44),
-\cmd{S08} (Q39) and \cmd{ACCTINT} (Q38):
+Exercise~9 awards a flag on every task, reusing existing codes --- \cmd{DESTROY}
+(Q44), \cmd{S06} (Q37 --- the same write flag as Ex7), \cmd{S08} (Q39, and again in
+Q40) and \cmd{ACCTINT} (Q38):
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q37 and Q40 are graded from the recorded command sequences.
+No new flags: Q37 reuses \cmd{S06} and Q40 reuses \cmd{S08}. The lost-update sequence
+and the full-bypass transcript are the recorded supporting evidence.
 
 \textbf{Reset:} the deletion (\#21), the stale edits (\#20), the forged-token use and
 the recovery row all live only in the disposable overlay. Restoring the cached base

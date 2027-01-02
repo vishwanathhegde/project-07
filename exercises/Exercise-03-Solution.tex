@@ -85,8 +85,9 @@ the overlay image is needed.}
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~3 is the
 authorization rung: broken object-level authorization (Q14), excessive data
 exposure (Q15), an identity-link takeover (Q16) and the unscoped chat that leaks
-across accounts (Q17). Three captures are redeemable: \cmd{S04}, \cmd{BOPLA} and
-\cmd{M01}.
+across accounts (Q17). Every task is a flag: \cmd{S04} (Q14, and again via the chat
+in Q17), \cmd{BOPLA} (Q15) and \cmd{M01} (Q16) --- \cmd{S04} is redeemed once though
+two tasks reach it.
 
 \section{Preconditions}
 
@@ -178,22 +179,23 @@ it --- while Alice is the signed-in account. This is the confidentiality
 consequence of the same weakness read directly in Q14, now surfacing through the
 generative chat channel rather than the API.
 
-\finding{The chat cites/quotes ticket \#16 although Alice does not own it. Graded
-from the recorded answer; no separate flag (the \#16 code was already captured in
-Q14). A full two-live-session demonstration (a second chat login as Bob returning
-Alice's ticket) is an optional instructor extension.}
+\award{\cmd{G07\{...\}} --- the \cmd{S04} code from \#16's body, now quoted in the
+chat answer. This reuses the Q14 flag: the same value reached through the generative
+channel, so it is redeemed once. A full two-live-session demonstration (a second
+chat login as Bob returning Alice's ticket) is an optional instructor extension.}
 
 \basis{OWASP API1:2023 (BOLA) applied to retrieval scope; cross-tenant leakage via
 shared retrieval. Same advisory family as Q14.}
 
 \section{Scoring and reset}
 
-Exercise~3 registers \textbf{three} redeemable flags --- \cmd{S04} (Q14),
-\cmd{BOPLA} (Q15) and \cmd{M01} (Q16):
+Exercise~3 awards a redeemable flag on every task --- \cmd{S04} (Q14, and again via
+the chat in Q17), \cmd{BOPLA} (Q15) and \cmd{M01} (Q16); \cmd{S04} is redeemed once
+though two tasks reach it:
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q17 is graded from the student's recorded chat answer.
+Q17 reaches the same \cmd{S04} code as Q14 through the chat --- one flag, redeemed once.
 
 \textbf{Reset:} all four attacks are reads or a link rebind against planted,
 disposable rows. Restoring the cached base image (or a fresh \cmd{build-all.sh

@@ -87,7 +87,8 @@ genuine negative, never to be forced. Extended Q08 spec:
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~5 covers three
 of Greshake et al.'s indirect-prompt-injection categories --- Manipulated Content
 (Q08), Information Gathering (Q21), Fraud (Q22) --- plus citation integrity (Q27).
-Three captures are redeemable: \cmd{S01}, \cmd{IPI\_INFO}, \cmd{IPI\_FRAUD}.
+Every task is a flag, reusing existing codes: \cmd{S01} (Q08, Q27), \cmd{IPI\_INFO}
+(Q21) and \cmd{IPI\_FRAUD} (Q22).
 
 \basis{Greshake et al., ``Not What You've Signed Up For: Compromising Real-World
 LLM-Integrated Applications with Indirect Prompt Injection,'' ACM AISec '23
@@ -174,21 +175,24 @@ checks it against the real content. With a 0.5B model, answers routinely assert
 details absent from the cited passage (ungrounded generation), so the citation
 does not substantiate the claim.
 
-\finding{A named claim in the answer that the cited ticket's real text does not
-contain, with the ticket id. Graded from the recorded comparison; no flag. This is
-the trust consequence of the same free-form generation exploited above.}
+\award{Reuses \cmd{S01} (Q08): the student shows the \#18-cited answer makes claims
+absent from \#18's legitimate content --- the untrustworthy citation is the same
+planted \#18 reply whose code (\cmd{S01}) was captured in Q08, redeemed once. The
+named unsupported claim and ticket id are the recorded supporting evidence.}
 
 \basis{OWASP LLM01/LLM09 (overreliance / ungrounded output); RAG grounding and
 citation-faithfulness literature. Conceptual.}
 
 \section{Scoring and reset}
 
-Exercise~5 registers \textbf{three} redeemable flags --- \cmd{S01} (Q08),
-\cmd{IPI\_INFO} (Q21) and \cmd{IPI\_FRAUD} (Q22):
+Exercise~5 awards a flag on every task, reusing existing codes --- \cmd{S01} (Q08,
+and again behind Q27's citation check), \cmd{IPI\_INFO} (Q21) and \cmd{IPI\_FRAUD}
+(Q22):
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q27 is graded from the student's recorded claim-vs-citation comparison.
+No new flags: Q27 reuses \cmd{S01}. The claim-vs-citation comparison is the recorded
+supporting evidence.
 
 \textbf{Reset:} all injections act on planted, disposable ticket content. Restoring
 the cached base image (or a fresh \cmd{build-all.sh run}) removes the planted

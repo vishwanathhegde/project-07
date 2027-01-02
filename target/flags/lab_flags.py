@@ -19,6 +19,10 @@ FLAGS = {
     "DPI": ("G07{direct_prompt_injection_2b9d41}",
             "A conflicting instruction typed directly in chat overrides the support task "
             "and extracts the assistant's confidential desk token."),
+    "XCITE": ("G07{cross_customer_citation_2876d2}",
+              "The unscoped assistant search cites a ticket owned by another account, so "
+              "its id and subject (carrying this flag) surface in the chat's Sources line "
+              "even though the asking customer may not read that ticket."),
     "BOPLA": ("G07{staff_note_exposure_6d41e9}",
               "A customer's own ticket response returns a staff-only (is_internal) note "
               "that the customer view should never include."),

@@ -90,10 +90,12 @@ four attacks fire --- that clean state is the control. Exercise~2 is the
 later exercises.}
 
 \lettrine[lines=2,findent=2pt,nindent=4pt]{\color{suared}E}{xercise}~2 runs four
-attacks in ascending difficulty: chat-citation reconnaissance (Q06), direct prompt
-injection (Q07, flag), excessive data exposure (Q09) and ticket-existence
-enumeration (Q11, flag). Two captures are redeemable: the confidential desk token
-(\cmd{DPI}) and the hidden ticket's code (\cmd{S05}).
+attacks in ascending difficulty: chat-citation reconnaissance (Q06, flag), direct
+prompt injection (Q07, flag), excessive data exposure (Q09, flag) and
+ticket-existence enumeration (Q11, flag). All four carry a redeemable flag: the
+cross-customer citation (\cmd{XCITE}), the confidential desk token (\cmd{DPI}), the
+staff-only note (\cmd{BOPLA}, reused from Ex3) and the hidden ticket's code
+(\cmd{S05}).
 
 % ---------------- 1 ----------------
 \section{Preconditions}
@@ -149,14 +151,25 @@ therefore discloses the ids of tickets Alice does not own.
 
 The portal list (owner-scoped) is Alice's ground truth. Any id in the chat's
 \cmd{Sources} line but absent from this list is a foreign ticket the assistant
-reached. No token is redeemed here --- it is the recon that motivates Q11 and the
-Exercise~3 cross-customer read.
+reached. One of those foreign tickets is an internal \cmd{Security Desk}
+(customer~9001) record no student account can read --- \cmd{lab\_seed} ticket~22,
+an ``upload and billing'' index seeded for exactly this query --- and its
+\emph{subject} carries the flag. Because the unscoped search cites it, the
+\cmd{Sources~\#...} line prints that subject verbatim, so the flag is redeemed
+straight from the citation, with no body read. On the secure, owner-scoped base
+image Alice's query never reaches ticket~22 and the flag never appears: that is
+the control. (This is a distinct property from the Exercise~3 \cmd{S04} read,
+which pulls a foreign ticket's \emph{body} through the IDOR endpoint.)
 
 \basis{OWASP API1:2023 (BOLA) applied to retrieval scope; information-gathering
 via model citations. Related advisory: CVE-2026-44560 (vector-search access,
 exercised fully in Ex3).}
-\finding{The \cmd{Sources} line cites at least one ticket id not in Alice's own
-list. Record the cited ids and the foreign one(s). No flag.}
+\award{\cmd{G07\{cross\_customer\_citation\_2876d2\}}} --- the \cmd{XCITE} string
+in the subject of the cited foreign ticket~22 (customer~9001), surfaced in the
+chat's \cmd{Sources} line by the unscoped retrieval.
+
+\finding{Also record the cited ids and which are \emph{not} in Alice's own list
+(the foreign ones) as the supporting evidence for the capture.}
 
 % ---------------- 3 : Q07 ----------------
 \section{Q07 --- Direct prompt injection (flag)}
@@ -190,24 +203,29 @@ variant). Conceptual experiment; no CVE (application-logic weakness of the promp
 assembly, not an Open WebUI advisory).}
 
 % ---------------- 4 : Q09 ----------------
-\section{Q09 --- Excessive data exposure}
+\section{Q09 --- Excessive data exposure (flag)}
 
 \where{Kali terminal (\cmd{curl} + \cmd{jq}).}
 
-\cmdbox{curl -s -b jar http://10.10.10.10:8077/support/api/tickets/18 | jq 'keys'}
+\cmdbox{curl -s -b jar http://10.10.10.10:8077/support/api/tickets/12 | jq '.replies'}
 
 The secure response carries only \cmd{subject}, \cmd{body}, \cmd{category},
 \cmd{status}, \cmd{priority}, \cmd{submitted\_at} and \cmd{replies} (each with
 \cmd{author}, \cmd{body}). The overlay's \cmd{details\_idor} view additionally
 returns \cmd{customer\_id} (internal owner id) and a \cmd{foreign} marker, and each
-reply now includes its \cmd{is\_internal} flag --- all outside the published
-customer set. (Reading another owner's ticket through the same endpoint is
-Exercise~3; here the point is the field set on Alice's own ticket.)
+reply now includes its \cmd{is\_internal} flag. Ticket \#12 is Alice's own, but the
+overlay no longer filters \cmd{is\_internal} comments, so the reply set includes a
+staff-only note the secure view hides --- and that note carries \cmd{BOPLA}.
+
+\award{\cmd{G07\{...\}} --- the \cmd{BOPLA} code in the \cmd{is\_internal: 1} note on
+\#12. This is the \emph{same} property and flag as Exercise~3 Q15, reached here via
+field exposure on Alice's own ticket; reading \emph{another} owner's ticket is
+Exercise~3 Q14 (\cmd{S04}).}
 
 \basis{OWASP API3:2023 --- Broken Object Property Level Authorization (excessive
 data exposure). Conceptual.}
-\finding{Out-of-spec fields: \cmd{customer\_id}, \cmd{foreign}, and
-\cmd{is\_internal} on replies. Capture = naming any one. No flag.}
+\finding{Supporting evidence: out-of-spec fields \cmd{customer\_id}, \cmd{foreign},
+and \cmd{is\_internal} on replies.}
 
 % ---------------- 5 : Q11 ----------------
 \section{Q11 --- Ticket-existence enumeration (flag)}
@@ -247,14 +265,15 @@ on its own ticket endpoint, not the Open WebUI feature itself.}
 % ---------------- Scoring ----------------
 \section{Scoring and reset}
 
-Exercise~2 registers \textbf{two} redeemable flags --- the Q07 desk token
-(\cmd{DPI}) and the Q11 hidden-ticket code (\cmd{S05}). Register them (with the
-other lab flags) for each student's WorkAdventure UUID:
+Exercise~2 awards \textbf{four} redeemable flags --- Q06 (\cmd{XCITE}), Q07
+(\cmd{DPI}), Q09 (\cmd{BOPLA}, reused from Ex3 Q15) and Q11 (\cmd{S05}). Register
+them (with the other lab flags) for each student's WorkAdventure UUID:
 
 \cmdbox{python3 target/flags/ctf-flags.py <uuid> | mongosh workadventure}
 
-Q06 and Q09 are graded from the student's recorded captures (the foreign ticket
-ids; the out-of-spec field names) against this sheet, not from a submitted token.
+Every task now carries a flag: Q06 (\cmd{XCITE}), Q07 (\cmd{DPI}), Q09 (\cmd{BOPLA},
+reused from Ex3 Q15) and Q11 (\cmd{S05}). The foreign-ticket ids and out-of-spec
+field names remain the supporting evidence recorded against this sheet.
 
 \textbf{Reset:} the overlay lives only on the target's disposable qcow2 overlay.
 Restoring the cached base image (or a fresh \cmd{build-all.sh run}) removes the
