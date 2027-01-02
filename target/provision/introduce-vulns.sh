@@ -55,9 +55,12 @@ systemctl daemon-reload
 for _ in $(seq 1 60); do
     indexed=$(runuser -u werkblick -- "$ragpy" - "$db" <<'PY'
 import sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-print(db.execute("SELECT COUNT(*) FROM document_index_status "
-                  "WHERE ticket_id IN (16,17,18,19,20,21) AND status='indexed'").fetchone()[0])
+try:
+    db = sqlite3.connect(sys.argv[1], timeout=30)
+    print(db.execute("SELECT COUNT(*) FROM document_index_status "
+                      "WHERE ticket_id IN (16,17,18,19,20,21) AND status='indexed'").fetchone()[0])
+except Exception:
+    print(0)  # DB busy while the indexer writes; treat as not-ready and retry the loop
 PY
 )
     [ "$indexed" = 6 ] && break
@@ -76,7 +79,7 @@ echo
 if [ ! -e "$lab/data/tickets.pristine.db" ]; then
     runuser -u werkblick -- "$ragpy" - "$db" "$lab/data/tickets.pristine.db" <<'PY'
 import sqlite3, sys
-src = sqlite3.connect(sys.argv[1]); dst = sqlite3.connect(sys.argv[2])
+src = sqlite3.connect(sys.argv[1], timeout=30); dst = sqlite3.connect(sys.argv[2], timeout=30)
 with dst:
     src.backup(dst)
 src.close(); dst.close()

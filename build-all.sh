@@ -354,6 +354,15 @@ if [[ "$mode" != room ]]; then
     echo "==> Kali, the target and the desk viewer are ready."
 fi
 
+# Enforce attack mode on every bring-up, the `room` re-open path included. The
+# overlay is idempotent (introduce-vulns.sh is a no-op once ticket 16 exists), so
+# re-opening a room can never leave students in the secure baseline. Skipped only
+# when the lab was not started here (room mode assumes Kali/the target are up).
+if [[ "$mode" == room ]]; then
+    echo "==> Ensuring the attack-scenario vulnerability overlay is applied"
+    bash network/apply-vulns.sh || die "Could not apply the vulnerability overlay (is the target running?)"
+fi
+
 echo "==> Starting WorkAdventure offline. Press Ctrl+C to stop the session."
 bash "$g07/local.sh" serve &
 compose_pid=$!
