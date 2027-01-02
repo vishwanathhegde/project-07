@@ -40,7 +40,7 @@ bash build-all.sh                # needs internet for the target build; ends wit
 | Downloaded to | What | Why |
 |---|---|---|
 | `offline/iso/` | `debian-13.8.0-amd64-netinst.iso` (sha256 pinned) | The target installs from it; it contains openssh-server, iputils-ping and sudo |
-| `offline/iso/` | `kali-linux-2026.4-installer-amd64.iso`, installer (sha256 pinned) | Kali fetches packages at build time |
+| `offline/iso/` | `kali-linux-2025.2-installer-amd64.iso`, installer (sha256 pinned) | Kali fetches packages at build time |
 | `offline/portal/` | Python 3.13 wheels | Flask, Waitress and the instructor environment |
 | `offline/debs/` | QEMU, libvirt, dnsmasq, python3, … **with every dependency**, plus a `Packages` index | `setup-host.sh` installs from this local apt repo |
 | `offline/bin/packer` | Packer 1.16.3 (checksum from HashiCorp verified) | The build tool |

@@ -5,8 +5,8 @@
 #   2. start Kali on the same network
 #   3. from inside Kali, ping the target's IP (reply -> PASS, none -> FAIL)
 #
-# The built images under output/ are never modified: they are copied into a
-# libvirt storage pool once, and each run boots throw-away overlays on top.
+# Guests write only to disposable overlays. On a local Linux filesystem
+# their read-only backing files are hard links to the original images.
 #
 #   bash network/test-connectivity.sh          # run test, tear VMs down
 #   KEEP=1 bash network/test-connectivity.sh   # leave both VMs running
@@ -18,6 +18,7 @@ NET="suaseclab-isolated"
 SUBNET_PREFIX="10.10.10."
 POOL="suaseclab"
 POOL_DIR="/var/lib/libvirt/images/suaseclab"
+LINK_DIR="/var/tmp/g07-images-$UID"
 TIMEOUT="${TIMEOUT:-600}"   # seconds to wait for boot / DHCP / guest agent (Kali+XFCE boots slowly under nested WSL)
 LEASE_SECONDS=3600   # DHCP lease time, see <lease> in net-isolated.xml
 
@@ -60,6 +61,10 @@ teardown() {
             $VIRSH vol-delete --pool "$POOL" "$volume" >/dev/null
         fi
     done
+    if [[ -d "$LINK_DIR" && -O "$LINK_DIR" && ! -L "$LINK_DIR" ]]; then
+        rm -f -- "$LINK_DIR/target-base.qcow2" "$LINK_DIR/kali-base.qcow2"
+        rmdir "$LINK_DIR" 2>/dev/null || true
+    fi
 }
 if [[ ${1:-} == stop ]]; then
     log "stopping test VMs and removing temporary overlays"
@@ -117,30 +122,89 @@ on_exit() {
 teardown            # leftovers from an aborted earlier run
 trap on_exit EXIT
 
-# Copy a built image into the pool, only if it changed since the last copy.
+# Compatibility path for filesystems without hard links. A timestamp alone
+# cannot distinguish a completed upload from an interrupted one.
 upload_base() {     # $1 = volume name, $2 = local qcow2
-    local path
-    if path=$($VIRSH vol-path --pool "$POOL" "$1" 2>/dev/null) && [ "$path" -nt "$2" ]; then
+    local path stamp="$HOME/.local/share/g07/$1.upload" signature
+    mkdir -p "$HOME/.local/share/g07"
+    signature=$(stat -Lc '%d:%i:%s:%y' "$2")
+    if path=$($VIRSH vol-path --pool "$POOL" "$1" 2>/dev/null) &&
+       [[ -f "$stamp" && $(<"$stamp") == "$signature $(stat -c '%d:%i:%s:%y' "$path")" ]]; then
         log "$1 already up to date in pool"
         return
     fi
     log "copying $2 into pool as $1 (once per new build)"
+    rm -f -- "$stamp"
     $VIRSH vol-delete --pool "$POOL" "$1" >/dev/null 2>&1 || true
     $VIRSH vol-create-as "$POOL" "$1" "$(stat -c %s "$2")" --format qcow2 >/dev/null
     $VIRSH vol-upload --pool "$POOL" "$1" "$2"
+    path=$($VIRSH vol-path --pool "$POOL" "$1")
+    echo "$signature $(stat -c '%d:%i:%s:%y' "$path")" > "$stamp"
 }
 
-# Throw-away copy-on-write disk on top of a base volume.
+# The service account cannot traverse a private home. Give the KVM group
+# search (not listing) access to a directory containing only the two links.
+prepare_links() {
+    [[ ${G07_COPY_IMAGES:-0} != 1 ]] || return 1
+    id -nG libvirt-qemu 2>/dev/null | grep -qw kvm || return 1
+    mkdir -m 700 "$LINK_DIR" || return 1
+    chgrp kvm "$LINK_DIR" && chmod 710 "$LINK_DIR"
+}
+
+# libvirt can leave the backing inode owned by libvirt-qemu. A readable
+# image is enough for QEMU, but Linux protected_hardlinks also checks write
+# access for a non-owner. Elevate only ln, never the launcher or QEMU.
+link_base() {
+    local image link="$2" owner
+    image=$(realpath -e -- "$1") || return 1
+    [[ -f "$image" && -r "$image" && ! -e "$link" && ! -L "$link" ]] || return 1
+    [[ $(stat -c %d -- "$image") == "$(stat -c %d -- "$LINK_DIR")" ]] || return 1
+    if [[ -O "$image" || -w "$image" ]]; then
+        ln -T -- "$image" "$link" || return 1
+    else
+        owner=$(stat -c %u -- "$image") || return 1
+        [[ "$owner" == "$(id -u libvirt-qemu)" ]] || return 1
+        command -v sudo >/dev/null || return 1
+        log "libvirt-qemu owns the image. Requesting permission to link it without copying."
+        if [[ -t 0 ]]; then
+            sudo -- /usr/bin/ln -T -- "$image" "$link" || return 1
+        else
+            sudo -n -- /usr/bin/ln -T -- "$image" "$link" || return 1
+        fi
+    fi
+    [[ "$image" -ef "$link" ]]
+}
+
 make_overlay() {    # $1 = overlay name, $2 = base volume name, $3 = local qcow2 (for its size)
-    local size
+    local size xml base="$LINK_DIR/$2"
     size=$(qemu-img info --output=json "$3" | python3 -c 'import json,sys; print(json.load(sys.stdin)["virtual-size"])')
+    if [[ $use_links == 1 ]] && (( 8#$(stat -Lc %a "$3") & 4 )) &&
+       link_base "$3" "$base"; then
+        log "using $3 directly as the read-only backing disk for $1"
+        xml=$(mktemp)
+        cat > "$xml" <<EOF
+<volume>
+  <name>$1</name>
+  <capacity unit="bytes">$size</capacity>
+  <target><format type="qcow2"/></target>
+  <backingStore><path>$base</path><format type="qcow2"/></backingStore>
+</volume>
+EOF
+        if $VIRSH vol-create "$POOL" "$xml" >/dev/null; then
+            rm -f "$xml"
+            return
+        fi
+        rm -f "$xml"
+        fail "cannot create $1; retry with G07_COPY_IMAGES=1 for the storage pool copy path"
+    fi
+    log "direct backing unavailable for $3; using the storage pool copy"
+    upload_base "$2" "$3"
     $VIRSH vol-create-as "$POOL" "$1" "$size" --format qcow2 \
         --backing-vol "$2" --backing-vol-format qcow2 >/dev/null
 }
 
-upload_base target-base.qcow2 "$TARGET_IMG"
-upload_base kali-base.qcow2   "$KALI_IMG"
-$VIRSH pool-refresh "$POOL" >/dev/null
+use_links=0
+if prepare_links; then use_links=1; fi
 make_overlay target-run.qcow2 target-base.qcow2 "$TARGET_IMG"
 make_overlay kali-run.qcow2   kali-base.qcow2   "$KALI_IMG"
 
@@ -233,32 +297,38 @@ done
 $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
     || fail "Kali guest agent not responding (cannot run ping inside Kali)"
 
-# Each session starts with a fresh Kali overlay. Deliver only the Exercise 1
-# candidate password list to the Kali desktop (no cracker script - the student
-# writes the attack themselves), read from the repo and pushed over the guest
-# agent (offline: nothing is downloaded). No Werkblick browser icon - the
-# exercises work from the Kali terminal.
-words_b64=$(base64 -w0 "$ROOT/exercises/attacks/candidate-passwords.txt")
-kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
-    mkdir -p /home/laboratory/Desktop/attacks
-    cd /home/laboratory/Desktop/attacks
-    printf %s '$words_b64' | base64 -d > candidate-passwords.txt
-" || log 'Warning: could not deliver the Exercise 1 candidate list to Kali'
-
-# Put the student exercise sheet (PDF) on the Kali desktop, if it is present in
-# the repo. Written in base64 chunks to stay well within guest-exec arg limits.
-ex1_pdf="$ROOT/exercises/Exercise-01-Student.pdf"
-if [[ -r "$ex1_pdf" ]]; then
-    kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec ': > /home/laboratory/Desktop/.ex1.b64' || true
-    while IFS= read -r chunk || [[ -n "$chunk" ]]; do
-        kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec \
-            "printf %s '$chunk' >> /home/laboratory/Desktop/.ex1.b64"
-    done < <(base64 -w0 "$ex1_pdf" | fold -w 40000)
-    kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec '
-        base64 -d /home/laboratory/Desktop/.ex1.b64 > /home/laboratory/Desktop/G07-Exercise-01-Student.pdf
-        rm -f /home/laboratory/Desktop/.ex1.b64' \
-        || log "Warning: could not deliver the exercise PDF to Kali"
-fi
+# Each session starts with a fresh Kali overlay, so put the exercise files on the
+# Kali desktop (~/Desktop/attacks) every time: all student sheets and the
+# Exercise 1 candidate password list. They come from the repo over the guest
+# agent, so nothing is downloaded. The Solution sheets and the reference attack
+# scripts stay on the host: students reach this desktop and write the attacks
+# themselves.
+deliver_exercises() {
+    local sheets data sum i
+    sheets=("$ROOT"/exercises/Exercise-*-Student.pdf)
+    [[ -r "${sheets[0]}" ]] || { log "no student sheets in $ROOT/exercises"; return 1; }
+    data=$(tar -cz --owner=0 --group=0 --mode=644 \
+               -C "$ROOT/exercises" "${sheets[@]##*/}" \
+               -C "$ROOT/exercises/attacks" candidate-passwords.txt | base64 -w0) || return 1
+    sum=$(printf %s "$data" | sha256sum | cut -d' ' -f1)
+    kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -c ': > /tmp/g07-exercises.b64' >/dev/null || return 1
+    # Linux limits one argument to 128 KiB, so send the archive in pieces.
+    for ((i = 0; i < ${#data}; i += 80000)); do
+        kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -c \
+            "printf %s '${data:i:80000}' >> /tmp/g07-exercises.b64" >/dev/null || return 1
+    done
+    # Unpack only if everything arrived intact.
+    kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -ec "
+        cd /tmp
+        echo '$sum  g07-exercises.b64' | sha256sum -c --quiet -
+        base64 -d g07-exercises.b64 > g07-exercises.tgz
+        mkdir -p /home/laboratory/Desktop/attacks
+        tar -xzf g07-exercises.tgz -C /home/laboratory/Desktop/attacks
+        rm -f g07-exercises.b64 g07-exercises.tgz" || return 1
+    log "${#sheets[@]} student sheets and the candidate list are in ~/Desktop/attacks on Kali"
+}
+log "copying the exercise files to the Kali desktop..."
+deliver_exercises || log "Warning: could not deliver the exercise files to Kali"
 
 # DHCP has answered, but Kali's DHCP client first probes the address for a few
 # seconds before putting it on eth0. Wait until Kali really has it.

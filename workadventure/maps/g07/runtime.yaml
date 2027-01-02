@@ -11,6 +11,8 @@ networks:
 
 services:
   reverse-proxy:
+    # The local proxy has no dashboard API. Drop the engine's dashboard router.
+    labels: !reset {}
     networks:
       default: {}
       loopback: {}
@@ -41,6 +43,8 @@ services:
       GOOGLE_DRIVE_ENABLED: "false"
       BYPASS_PWA: "true"
   maps:
+    labels:
+      traefik.http.routers.maps.entryPoints: "web"
     environment:
       STARTUP_COMMAND_1: ""
     volumes:

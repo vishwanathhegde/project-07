@@ -7,18 +7,18 @@ packer {
   }
 }
 
-# ISO: default is the online Kali 2026.4 installer. build-all.sh overrides the
+# ISO: default is the online Kali 2025.2 installer. build-all.sh overrides the
 # URL and checksum with the LOCAL copy pinned in build-all.sh, so the
 # build uses no internet for the ISO (the Kali mirror is still used at build
 # time for packages - see LAB-PLAN.md, build-time internet).
 variable "iso_url" {
   type    = string
-  default = "https://cdimage.kali.org/kali-2026.4/kali-linux-2026.4-installer-amd64.iso"
+  default = "https://old.kali.org/kali-images/kali-2025.2/kali-linux-2025.2-installer-amd64.iso"
 }
 
 variable "iso_checksum" {
   type    = string
-  default = "d5adef136e9d94ab207dd4d12418907b839692ceb759516cd2eeb65bef7da56e"
+  default = "5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3"
 }
 
 # Password comes from lab.env via PKR_VAR_ssh_password (build-all.sh). The

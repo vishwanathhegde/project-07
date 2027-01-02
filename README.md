@@ -9,7 +9,7 @@ No attacks yet.
 | VM       | Built from (local ISO)                   | Resources     | Lab IP (DHCP) |
 |----------|------------------------------------------|---------------|---------------|
 | target   | Debian 13.8 netinst + offline RAG stack  | 1 vCPU / 4 GB | 10.10.10.10   |
-| attacker | Kali 2026.4 via virtual-machines/        | 1 vCPU / 4 GB | 10.10.10.20   |
+| attacker | Kali 2025.2 via virtual-machines/        | 1 vCPU / 4 GB | 10.10.10.20   |
 
 Stack: QEMU + KVM, Packer, libvirt, bash/python. Host: Debian 13 (amd64).
 
@@ -103,6 +103,11 @@ missing, blank or does not boot, it stops with an error and the room never opens
 and camera setup are off by default. Walk to a desk
 and press **Space** to open Kali inside WorkAdventure.
 
+At each start the launcher copies every `exercises/Exercise-*-Student.pdf` and the
+Exercise 1 candidate password list to `~/Desktop/attacks` on Kali. Solution sheets
+and the reference attack scripts stay on the host. Kali needs no rebuild when a
+sheet changes; the next session picks it up.
+
 Press **Ctrl+C** in that terminal to stop WorkAdventure, the viewer and both
 VMs. Session changes on the temporary VM disks are discarded. The base images
 and WorkAdventure cache remain for the next run.
@@ -115,6 +120,22 @@ and WorkAdventure cache remain for the next run.
 | `OPEN_BROWSER=0 bash build-all.sh run` | Print the link without opening a browser |
 | `G07_CHAT=true bash build-all.sh run` | Enable local proximity chat |
 | `TEARDOWN=1 bash build-all.sh run` | Test VM connectivity and exit |
+
+### VM startup storage
+
+On Debian, the launcher creates hard links under `/var/tmp/g07-images-<uid>`
+for local, world-readable qcow2 images on the same filesystem. Only the
+owner and KVM group can traverse that directory. The links share the original
+disk data. Libvirt creates a fresh writable overlay for each VM in the
+`suaseclab` pool. Keep the original images unchanged while a session runs.
+Stopping the session removes the overlays and links, leaving the originals.
+
+If a link cannot be created, the launcher uses a pool copy for that disk.
+For hosts whose QEMU security policy blocks the link directory, run
+`G07_COPY_IMAGES=1 bash build-all.sh run`. This can take longer. The copy
+path records file metadata only after a successful upload so an interrupted
+copy cannot pass the old timestamp check. Existing pool copies are left
+alone during linked startup. Neither startup mode rebuilds the images.
 
 For an older target, refresh the bundle with `sudo bash fetch-offline.sh` and run
 `REBUILD_TARGET=1 bash build-all.sh build` once. The launcher retains the previous

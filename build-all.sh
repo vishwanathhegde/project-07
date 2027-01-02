@@ -72,11 +72,11 @@ export TARGET_IMG KALI_IMG
 # builds from the same installer. To change it, take the name and the sha256 of
 # "installer-amd64.iso" from https://cdimage.kali.org/current/SHA256SUMS, update
 # fetch-offline.sh and kali.pkr.hcl too, then run REBUILD_KALI=1 ... build.
-KALI_RELEASE=2026.4
-KALI_ISO_SHA256=d5adef136e9d94ab207dd4d12418907b839692ceb759516cd2eeb65bef7da56e
+KALI_RELEASE=2025.2
+KALI_ISO_SHA256=5723d46414b45575aa8e199740bbfde49e5b2501715ea999f0573e94d61e39d3
 KALI_ISO_NAME="kali-linux-$KALI_RELEASE-installer-amd64.iso"
 # Kali moves old releases to old.kali.org, so try both (in order).
-KALI_ISO_URLS="https://cdimage.kali.org/kali-$KALI_RELEASE/$KALI_ISO_NAME https://old.kali.org/kali-images/kali-$KALI_RELEASE/$KALI_ISO_NAME"
+KALI_ISO_URLS="https://old.kali.org/kali-images/kali-$KALI_RELEASE/$KALI_ISO_NAME https://cdimage.kali.org/kali-$KALI_RELEASE/$KALI_ISO_NAME"
 
 # Prints why a VM image is unusable, or nothing if it is fine. An interrupted
 # install leaves a valid but blank qcow2 of about 200 KiB, so "the file exists"
@@ -331,7 +331,7 @@ desks_ready() {
 }
 if [[ "$mode" != room ]]; then
     echo "==> Starting the VMs. Press Ctrl+C to stop the session."
-    echo "    The first start after a build also copies both VM images. This takes a while."
+    echo "    Starting with disposable overlays. Local VM images are linked when possible."
     bash network/setup-network.sh
     KEEP=1 bash network/test-connectivity.sh ||
         die "Kali or the target did not start, so WorkAdventure was not opened. See RESULT: FAIL above."
