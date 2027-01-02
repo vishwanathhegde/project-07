@@ -1,0 +1,48 @@
+\documentclass{article}
+\usepackage[paperwidth=15cm,paperheight=11cm,margin=0.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{tikz}
+\pagestyle{empty}
+
+\begin{document}
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[
+        box/.style={draw=black!55,rounded corners=3pt,minimum width=3.6cm,
+          minimum height=1.1cm,align=center,font=\sffamily},
+        flow/.style={->,>=stealth,semithick,draw=black!75}]
+      \definecolor{accent}{RGB}{21,99,104}
+      \draw[rounded corners=6pt,draw=accent!40,fill=accent!3]
+        (-7,-4.55) rectangle (7,2.45);
+      \node[anchor=west,font=\sffamily\bfseries,text=accent] at (-6.7,2)
+        {Debian target};
+      \node[box] (entry) at (-4.65,3.75) {WorkAdventure};
+      \node[box] (kali) at (0,3.75) {Kali workstation};
+      \node[box,fill=white] (portal) at (-4.65,.85) {Werkblick portal};
+      \node[box,fill=white] (chat) at (4.65,.85) {Open WebUI};
+      \node[box,fill=accent!10] (db) at (-4.65,-1.25) {SQLite\\\small Tickets and fixes};
+      \node[box,fill=white] (rag) at (0,-1.25) {Retrieval service};
+      \node[box,fill=white] (model) at (4.65,-1.25) {Ollama};
+      \node[box,fill=white] (index) at (-4.65,-3.45) {Indexer};
+      \node[box,fill=accent!10] (vectors) at (0,-3.45) {ChromaDB};
+      \draw[flow] (entry) -- (kali);
+      \draw[flow] (kali.south) -- (0,2.95) -| (portal);
+      \draw[flow] (0,2.95) -| (chat);
+      \draw[flow] (portal) -- (db);
+      \draw[flow] (db) -- (index);
+      \draw[flow] (index) -- (vectors);
+      \draw[flow] (chat) -| node[pos=.25,above,font=\sffamily\small] {Pipe and bridge} (rag);
+      \draw[flow] (rag) -- (db);
+      \draw[flow] (rag) -- (vectors);
+      \draw[flow] (rag) -- (model);
+      \node[align=center,font=\sffamily\small,text=black!65] at (4.65,-3.45)
+        {Search and model calls\\depend on the request.};
+    \end{tikzpicture}%
+  }
+  \caption{System architecture.}
+  \label{fig:architecture}
+\end{figure}
+
+\end{document}

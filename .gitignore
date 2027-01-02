@@ -16,3 +16,33 @@ logs/
 # Lab credentials - never commit
 lab.env
 .env
+
+# TeX build files
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.run.xml
+*.synctex*
+*.toc
+*.nav
+*.snm
+*.vrb
+*.idx
+*.ilg
+*.ind
+*.dvi
+*.xdv
+
+# Keep generic extensions scoped to the project documents
+/*.log
+/*.out
+/architecture.pdf
+/G07-Exercise-*.pdf
+/exercises/*.log
+/exercises/*.out
+/exercises/Exercise-*.pdf
