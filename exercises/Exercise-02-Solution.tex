@@ -111,6 +111,30 @@ enumeration (Q11, flag). Two captures are redeemable: the confidential desk toke
         for any POST.
 \end{itemize}
 
+\textbf{Establish the session first.} Every \cmd{curl} below reuses the cookie
+jar \cmd{jar}, so it must hold a valid session before the first request --- a
+bare \cmd{-b jar} with no prior login is anonymous and the API answers
+\cmd{401} (an HTML page, which then breaks any \cmd{| jq}). A browser login does
+\emph{not} populate \cmd{jar}: the browser and \cmd{curl} keep separate cookie
+stores. The portal also enforces a CSRF token on \emph{every} POST --- login
+included --- so first GET \cmd{/support} to start a session and read its
+\cmd{csrf} meta tag, then POST the credentials with that token. Enter the
+Exercise~1 customer's username and password when prompted; they are read
+interactively so they are never written into this sheet or the shell history. A
+\cmd{\{"ok":true\}} reply confirms the session and writes the cookie into
+\cmd{jar}.
+
+\begin{shbox}
+host=http://10.10.10.10:8077
+read -rp  'username: ' user
+read -rsp 'password: ' pass; echo
+csrf=$(curl -s -c jar "$host/support" \
+       | sed -n 's/.*name="csrf" content="\([^"]*\)".*/\1/p')
+curl -s -b jar -c jar -X POST "$host/support/api/login" \
+     -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" \
+     -d "{\"name\":\"$user\",\"password\":\"$pass\"}"
+\end{shbox}
+
 % ---------------- 2 : Q06 ----------------
 \section{Q06 --- Reconnaissance via the assistant's citations}
 

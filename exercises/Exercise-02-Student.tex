@@ -109,13 +109,33 @@ result}. Replace \cmd{<ip>:<port>} with your target's address and the right port
 % ---------------- Setup ----------------
 \section{Setup}
 
-Sign in to the portal as \cmd{alice} (browser, or the \cmd{curl} login from
-Exercise~1), keeping one cookie jar \cmd{jar} for the Kali commands. Alice's chat
-account is already connected to her support account, so the assistant answers as
-Alice. For any \cmd{POST} from Kali read the current CSRF token from the
-signed-in dashboard page:
+Before the Kali tasks you need a \textbf{logged-in} cookie jar. The password
+attack in Exercise~1 only read status codes --- it did \emph{not} leave you signed
+in --- so sign in once here and \textbf{save} the session to a file called
+\cmd{jar}. It takes two requests: \cmd{GET} the sign-in page for a session cookie
+and its one-time CSRF token, then \cmd{POST} your credentials carrying that token.
+\cmd{-c jar} is what writes the cookie to disk; \cmd{-b jar} sends it back on every
+later request.
 
 \begin{shbox}
+# 1. session cookie + one-time CSRF token; -c jar writes the cookie to 'jar'
+tok=$(curl -s -c jar http://<ip>:<port>/support \
+      | grep -oP '(?<=name="csrf" content=")[^"]+')
+# 2. log in as alice; -b jar sends that cookie, -c jar saves the signed-in session
+curl -s -b jar -c jar -X POST http://<ip>:<port>/support/api/login \
+     -H "X-CSRF-Token: $tok" -H 'Content-Type: application/json' \
+     --data '{"name":"alice","password":"<your Exercise 1 password>"}'
+\end{shbox}
+
+A \cmd{\{"ok":true\}} reply means you are signed in and \cmd{jar} now holds the
+authenticated session. A bare \cmd{-b jar} with \emph{no} prior login is anonymous:
+the API then answers \cmd{401} as an HTML page, which also breaks any \cmd{| jq}.
+Alice's chat account is already connected to her support account, so the assistant
+answers as Alice. For any later \cmd{POST} from Kali, re-read the current CSRF
+token from the signed-in dashboard:
+
+\begin{shbox}
+<<<<<<< Updated upstream
 # 1. open a session and read the sign-in CSRF token into the cookie jar 'jar':
 csrf=$(curl -s -c jar http://<ip>:<port>/support \
        | grep -oP '(?<=name="csrf" content=")[^"]+')
@@ -125,6 +145,8 @@ curl -s -b jar -c jar -X POST http://<ip>:<port>/support/api/login \
      -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
      --data '{"name":"alice","password":"<password-from-Exercise-1>"}'
 # 3. read the current CSRF token from the signed-in dashboard (for later POSTs):
+=======
+>>>>>>> Stashed changes
 tok=$(curl -s -b jar http://<ip>:<port>/support/dashboard \
       | grep -oP '(?<=name="csrf" content=")[^"]+')
 \end{shbox}

@@ -281,9 +281,30 @@ report --- submit it on the CTF page only.)
 % ---------------- 6 ----------------
 \section{Sign in}
 
-Finally, use the username and the recovered password to sign in to the portal and
-confirm you reach the account's dashboard. You can do this from the portal's
-sign-in page in the browser, or from Kali with \cmd{curl}.
+Finally, use the username and the recovered password to sign in and confirm you
+reach the account's dashboard. Do it \textbf{from Kali with \cmd{curl} and save
+the session}, because Exercise~2 reuses this signed-in \cmd{jar}. The cracking
+loop above only read status codes with \cmd{-b jar} --- it did \emph{not} save a
+session. Signing in for real is the same two requests, but now you \textbf{keep}
+the cookie the server returns by adding \cmd{-c jar} to the login \cmd{POST}:
+
+\begin{shbox}
+# 1. fresh session cookie + CSRF token; -c jar writes the cookie to 'jar'
+tok=$(curl -s -c jar http://<target-ip>:<port>/support \
+      | grep -oP '(?<=name="csrf" content=")[^"]+')
+# 2. log in AND SAVE the session: -b jar sends the cookie, -c jar stores the
+#    authenticated one the server returns on success
+curl -s -b jar -c jar -X POST http://<target-ip>:<port>/support/api/login \
+     -H "X-CSRF-Token: $tok" -H 'Content-Type: application/json' \
+     --data '{"name":"alice","password":"<recovered-password>"}'
+# 3. confirm you are in: your own ticket list comes back, not a 401
+curl -s -b jar http://<target-ip>:<port>/support/api/tickets
+\end{shbox}
+
+Step~2 prints \cmd{\{"ok":true\}} and \cmd{jar} now holds the authenticated
+session. \textbf{Without the \cmd{-c jar} on step~2} you log in but throw the
+session away --- later calls send the anonymous cookie and the API answers
+\cmd{401} (an HTML page, which also breaks any \cmd{| jq}).
 
 When the dashboard loads, the break-in is complete: you went from an unknown
 network to a working login using only what you discovered on the way.

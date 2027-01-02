@@ -197,6 +197,21 @@ Signing in with \cmd{alice} and the recovered password loads the account
 dashboard, completing the walkthrough. No separate flag --- it demonstrates that
 the recovered credential is valid.
 
+From Kali, sign in \emph{and save the session} so Exercise~2 can reuse the cookie
+jar: the cracking loop used \cmd{-b jar} only (status codes) and saved no
+authenticated session. The \cmd{-c jar} on the login \cmd{POST} is what persists
+it --- omit it and \cmd{jar} stays anonymous, so the next \cmd{-b jar} call gets a
+\cmd{401} HTML page (which then breaks \cmd{| jq}).
+
+\begin{shbox}
+tok=$(curl -s -c jar http://10.10.10.10:8077/support \
+      | grep -oP '(?<=name="csrf" content=")[^"]+')
+curl -s -b jar -c jar -X POST http://10.10.10.10:8077/support/api/login \
+     -H "X-CSRF-Token: $tok" -H 'Content-Type: application/json' \
+     --data '{"name":"alice","password":"<recovered-password>"}'
+curl -s -b jar http://10.10.10.10:8077/support/api/tickets   # owner-scoped list -> signed in
+\end{shbox}
+
 % ---------------- Scoring ----------------
 \section{Scoring and reset}
 
