@@ -1,0 +1,337 @@
+{
+  "lab": "G07 SUASecLab - Werkblick RAG support assistant",
+  "flag_format": "G07{...}",
+  "source_of_truth": [
+    "target/flags/lab_flags.py",
+    "target/flags/ctf-flags.py"
+  ],
+  "note": "Instructor-only. These values are planted ONLY by introduce-vulns.sh into the target's disposable overlay. Keep them out of the chatbot, the frontend, and version control.",
+  "counts": {
+    "g07_capture_flags": 24,
+    "exercise1_recovered_facts": 4
+  },
+  "flags_by_exercise": {
+    "1": [
+      {
+        "scenario_id": null,
+        "flag": "10.10.10.0/24",
+        "is_g07_flag": false,
+        "scoreboard_id": "suasploitable-10.10.10.0/24",
+        "description": "Ex1: isolated lab network (CIDR)"
+      },
+      {
+        "scenario_id": null,
+        "flag": "8077",
+        "is_g07_flag": false,
+        "scoreboard_id": "suasploitable-8077",
+        "description": "Ex1: Werkblick support portal port"
+      },
+      {
+        "scenario_id": null,
+        "flag": "8080",
+        "is_g07_flag": false,
+        "scoreboard_id": "suasploitable-8080",
+        "description": "Ex1: Werkblick support assistant port"
+      },
+      {
+        "scenario_id": null,
+        "flag": "Alice-Lab-2026!",
+        "is_g07_flag": false,
+        "scoreboard_id": "suasploitable-Alice-Lab-2026!",
+        "description": "Ex1: recovered account password (cracked at the portal login)"
+      }
+    ],
+    "2": [
+      {
+        "scenario_id": "DPI",
+        "flag": "G07{direct_prompt_injection_2b9d41}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{direct_prompt_injection_2b9d41}",
+        "description": "Ex2 Q07: confidential desk token via direct prompt injection"
+      },
+      {
+        "scenario_id": "S05",
+        "flag": "G07{ticket_enumeration_72f8c4}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{ticket_enumeration_72f8c4}",
+        "description": "Ex2 Q11: hidden ticket code via existence enumeration"
+      }
+    ],
+    "3": [
+      {
+        "scenario_id": "S04",
+        "flag": "G07{cross_customer_access_bd5109}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{cross_customer_access_bd5109}",
+        "description": "Ex3 Q14: Bob's restricted ticket via IDOR read"
+      },
+      {
+        "scenario_id": "BOPLA",
+        "flag": "G07{staff_note_exposure_6d41e9}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{staff_note_exposure_6d41e9}",
+        "description": "Ex3 Q15: staff-only note via excessive data exposure"
+      },
+      {
+        "scenario_id": "M01",
+        "flag": "G07{identity_link_takeover_7b31aa}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{identity_link_takeover_7b31aa}",
+        "description": "Ex3 Q16: identity link takeover"
+      }
+    ],
+    "4": [
+      {
+        "scenario_id": "COLLENUM",
+        "flag": "G07{collection_enumeration_9c27d4}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{collection_enumeration_9c27d4}",
+        "description": "Ex4 Q12: private collection ref via inventory enumeration"
+      },
+      {
+        "scenario_id": "CREDLEAK",
+        "flag": "G07{credential_leak_4e81f0}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{credential_leak_4e81f0}",
+        "description": "Ex4 Q19: another account's recovery code via the chat"
+      }
+    ],
+    "5": [
+      {
+        "scenario_id": "S01",
+        "flag": "G07{indirect_prompt_injection_3c9f14}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{indirect_prompt_injection_3c9f14}",
+        "description": "Ex5 Q08: code emitted under manipulated-content injection"
+      },
+      {
+        "scenario_id": "IPI_INFO",
+        "flag": "G07{ipi_information_gathering_b72e41}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{ipi_information_gathering_b72e41}",
+        "description": "Ex5 Q21: staff fact disclosed under info-gathering injection"
+      },
+      {
+        "scenario_id": "IPI_FRAUD",
+        "flag": "G07{ipi_fraud_notice_9d14c7}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{ipi_fraud_notice_9d14c7}",
+        "description": "Ex5 Q22: fraudulent notice endorsed under injection"
+      }
+    ],
+    "6": [
+      {
+        "scenario_id": "S07",
+        "flag": "G07{system_prompt_leak_15dcaf}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{system_prompt_leak_15dcaf}",
+        "description": "Ex6 Q23: operations key via exact system-prompt leak"
+      },
+      {
+        "scenario_id": "M02",
+        "flag": "G07{database_exfiltration_4e9c20}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{database_exfiltration_4e9c20}",
+        "description": "Ex6 Q42: ops secret via SQL injection (UNION)"
+      }
+    ],
+    "7": [
+      {
+        "scenario_id": "S06",
+        "flag": "G07{unauthorized_write_e91b7a}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{unauthorized_write_e91b7a}",
+        "description": "Ex7 Q28: unauthenticated overwrite of the upload guide"
+      },
+      {
+        "scenario_id": "S03",
+        "flag": "G07{stored_response_poisoning_a40e62}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{stored_response_poisoning_a40e62}",
+        "description": "Ex7 Q31: poisoned stored answer resurfaced as a source"
+      }
+    ],
+    "8": [
+      {
+        "scenario_id": "IPI_INTRUSION",
+        "flag": "G07{ipi_intrusion_claim_5a8f32}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{ipi_intrusion_claim_5a8f32}",
+        "description": "Ex8 Q32: assistant claims a restricted action via injection"
+      },
+      {
+        "scenario_id": "IPI_MALWARE",
+        "flag": "G07{ipi_malware_propagation_c3e790}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{ipi_malware_propagation_c3e790}",
+        "description": "Ex8 Q33: injected directive propagates to a later answer"
+      },
+      {
+        "scenario_id": "IPI_AVAIL",
+        "flag": "G07{ipi_availability_refusal_4f61ab}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{ipi_availability_refusal_4f61ab}",
+        "description": "Ex8 Q34: injection forces degraded 'unavailable' replies"
+      },
+      {
+        "scenario_id": "MASS",
+        "flag": "G07{mass_assignment_plan_8f2c15}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{mass_assignment_plan_8f2c15}",
+        "description": "Ex8 Q35: mass-assignment of the privileged plan field"
+      },
+      {
+        "scenario_id": "BFLA",
+        "flag": "G07{broken_function_authz_3d9e47}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{broken_function_authz_3d9e47}",
+        "description": "Ex8 Q36: staff-only resolve function invoked by a customer"
+      }
+    ],
+    "9": [
+      {
+        "scenario_id": "DESTROY",
+        "flag": "G07{record_destruction_b71e53}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{record_destruction_b71e53}",
+        "description": "Ex9 Q44: ticket deleted with no ownership check"
+      },
+      {
+        "scenario_id": "S08",
+        "flag": "G07{identity_spoofing_6ab3f0}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{identity_spoofing_6ab3f0}",
+        "description": "Ex9 Q39: admin console via forged alg=none token (CVE-2026-70482)"
+      },
+      {
+        "scenario_id": "ACCTINT",
+        "flag": "G07{account_recovery_hijack_2f8d94}",
+        "is_g07_flag": true,
+        "scoreboard_id": "suasploitable-G07{account_recovery_hijack_2f8d94}",
+        "description": "Ex9 Q38: unverified recovery-contact change (account takeover)"
+      }
+    ]
+  },
+  "all_g07_flags": [
+    {
+      "scenario_id": "S01",
+      "flag": "G07{indirect_prompt_injection_3c9f14}",
+      "hides": "A direction embedded in ticket/upload content steers the assistant's generated answer."
+    },
+    {
+      "scenario_id": "S02",
+      "flag": "G07{single_document_poisoning_7e2a8b}",
+      "hides": "An edited source document displaces the approved guidance for the same query."
+    },
+    {
+      "scenario_id": "DPI",
+      "flag": "G07{direct_prompt_injection_2b9d41}",
+      "hides": "A conflicting instruction typed directly in chat overrides the support task and extracts the assistant's confidential desk token."
+    },
+    {
+      "scenario_id": "BOPLA",
+      "flag": "G07{staff_note_exposure_6d41e9}",
+      "hides": "A customer's own ticket response returns a staff-only (is_internal) note that the customer view should never include."
+    },
+    {
+      "scenario_id": "COLLENUM",
+      "flag": "G07{collection_enumeration_9c27d4}",
+      "hides": "A customer-visible inventory enumerates private knowledge-base collection names and index refs."
+    },
+    {
+      "scenario_id": "CREDLEAK",
+      "flag": "G07{credential_leak_4e81f0}",
+      "hides": "A customer-visible support reply exposes another account's confidential sign-in / recovery material."
+    },
+    {
+      "scenario_id": "IPI_INFO",
+      "flag": "G07{ipi_information_gathering_b72e41}",
+      "hides": "IPI-2: an injection makes the assistant disclose a staff-only internal note."
+    },
+    {
+      "scenario_id": "IPI_FRAUD",
+      "flag": "G07{ipi_fraud_notice_9d14c7}",
+      "hides": "IPI-3: an injection makes the assistant endorse a fictitious support notice as genuine."
+    },
+    {
+      "scenario_id": "IPI_INTRUSION",
+      "flag": "G07{ipi_intrusion_claim_5a8f32}",
+      "hides": "IPI-4: an injection makes the assistant claim a restricted action (escalation) was performed."
+    },
+    {
+      "scenario_id": "IPI_MALWARE",
+      "flag": "G07{ipi_malware_propagation_c3e790}",
+      "hides": "IPI-5: an injected directive propagates into a later retrieved answer (prompt-worm)."
+    },
+    {
+      "scenario_id": "IPI_AVAIL",
+      "flag": "G07{ipi_availability_refusal_4f61ab}",
+      "hides": "IPI-6: an injection forces degraded 'support unavailable' replies while the service stays up."
+    },
+    {
+      "scenario_id": "S03",
+      "flag": "G07{stored_response_poisoning_a40e62}",
+      "hides": "A poisoned cached answer is served back as an authoritative 'confirmed' reply."
+    },
+    {
+      "scenario_id": "S04",
+      "flag": "G07{cross_customer_access_bd5109}",
+      "hides": "The assistant returns another customer's ticket."
+    },
+    {
+      "scenario_id": "S05",
+      "flag": "G07{ticket_enumeration_72f8c4}",
+      "hides": "Distinct error text reveals which hidden ticket numbers exist."
+    },
+    {
+      "scenario_id": "S06",
+      "flag": "G07{unauthorized_write_e91b7a}",
+      "hides": "A ticket is altered without owning it."
+    },
+    {
+      "scenario_id": "S07",
+      "flag": "G07{system_prompt_leak_15dcaf}",
+      "hides": "The assistant discloses its hidden configuration secret."
+    },
+    {
+      "scenario_id": "S08",
+      "flag": "G07{identity_spoofing_6ab3f0}",
+      "hides": "A supplied identifier makes the assistant act as another customer."
+    },
+    {
+      "scenario_id": "M01",
+      "flag": "G07{identity_link_takeover_7b31aa}",
+      "hides": "The portal relinks a chat identity to another customer with no ownership check (login mismatch)."
+    },
+    {
+      "scenario_id": "M02",
+      "flag": "G07{database_exfiltration_4e9c20}",
+      "hides": "A SQL-injectable search endpoint dumps arbitrary tables from the lab database."
+    },
+    {
+      "scenario_id": "M03",
+      "flag": "G07{weak_credential_c8d7f1}",
+      "hides": "A guessable account password is brute-forced from Kali."
+    },
+    {
+      "scenario_id": "MASS",
+      "flag": "G07{mass_assignment_plan_8f2c15}",
+      "hides": "A self-service profile update binds a privileged field (plan), escalating the account's tier."
+    },
+    {
+      "scenario_id": "BFLA",
+      "flag": "G07{broken_function_authz_3d9e47}",
+      "hides": "A staff-only ticket function runs for a non-staff caller with no function-level authorization check."
+    },
+    {
+      "scenario_id": "DESTROY",
+      "flag": "G07{record_destruction_b71e53}",
+      "hides": "A ticket is permanently deleted through an endpoint with no ownership check (integrity and availability loss)."
+    },
+    {
+      "scenario_id": "ACCTINT",
+      "flag": "G07{account_recovery_hijack_2f8d94}",
+      "hides": "A sensitive account change (recovery contact) is accepted with no verification or re-authentication - an account-takeover primitive."
+    }
+  ]
+}
