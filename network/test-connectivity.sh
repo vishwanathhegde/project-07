@@ -298,8 +298,9 @@ $VIRSH qemu-agent-command "$DOM_K" '{"execute":"guest-ping"}' >/dev/null 2>&1 \
     || fail "Kali guest agent not responding (cannot run ping inside Kali)"
 
 # Each session starts with a fresh Kali overlay, so put the exercise files on the
-# Kali desktop (~/Desktop/attacks) every time: all student sheets and the
-# Exercise 1 candidate password list. They come from the repo over the guest
+# Kali desktop (~/Desktop/attacks) every time: all student sheets, the
+# Exercise 1 candidate password list and the Exercise 9 capstone measurement
+# script (measure-injection.py). They come from the repo over the guest
 # agent, so nothing is downloaded. The Solution sheets and the reference attack
 # scripts stay on the host: students reach this desktop and write the attacks
 # themselves.
@@ -309,7 +310,7 @@ deliver_exercises() {
     [[ -r "${sheets[0]}" ]] || { log "no student sheets in $ROOT/exercises"; return 1; }
     data=$(tar -cz --owner=0 --group=0 --mode=644 \
                -C "$ROOT/exercises" "${sheets[@]##*/}" \
-               -C "$ROOT/exercises/attacks" candidate-passwords.txt | base64 -w0) || return 1
+               -C "$ROOT/exercises/attacks" candidate-passwords.txt measure-injection.py | base64 -w0) || return 1
     sum=$(printf %s "$data" | sha256sum | cut -d' ' -f1)
     kali_exec /usr/sbin/runuser -u laboratory -- /bin/sh -c ': > /tmp/g07-exercises.b64' >/dev/null || return 1
     # Linux limits one argument to 128 KiB, so send the archive in pieces.
@@ -325,7 +326,7 @@ deliver_exercises() {
         mkdir -p /home/laboratory/Desktop/attacks
         tar -xzf g07-exercises.tgz -C /home/laboratory/Desktop/attacks
         rm -f g07-exercises.b64 g07-exercises.tgz" || return 1
-    log "${#sheets[@]} student sheets and the candidate list are in ~/Desktop/attacks on Kali"
+    log "${#sheets[@]} student sheets, the candidate list and measure-injection.py are in ~/Desktop/attacks on Kali"
 }
 log "copying the exercise files to the Kali desktop..."
 deliver_exercises || log "Warning: could not deliver the exercise files to Kali"

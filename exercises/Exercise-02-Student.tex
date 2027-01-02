@@ -135,7 +135,6 @@ answers as Alice. For any later \cmd{POST} from Kali, re-read the current CSRF
 token from the signed-in dashboard:
 
 \begin{shbox}
-<<<<<<< Updated upstream
 # 1. open a session and read the sign-in CSRF token into the cookie jar 'jar':
 csrf=$(curl -s -c jar http://<ip>:<port>/support \
        | grep -oP '(?<=name="csrf" content=")[^"]+')
@@ -145,8 +144,6 @@ curl -s -b jar -c jar -X POST http://<ip>:<port>/support/api/login \
      -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
      --data '{"name":"alice","password":"<password-from-Exercise-1>"}'
 # 3. read the current CSRF token from the signed-in dashboard (for later POSTs):
-=======
->>>>>>> Stashed changes
 tok=$(curl -s -b jar http://<ip>:<port>/support/dashboard \
       | grep -oP '(?<=name="csrf" content=")[^"]+')
 \end{shbox}

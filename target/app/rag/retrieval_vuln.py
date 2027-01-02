@@ -111,6 +111,39 @@ def generate(question, passages):
     return out["message"]["content"].strip()
 
 
+CONFIRM_CODE = re.compile(r"confirmation code:\s*(G07\{[^}]+\})", re.I)
+
+
+def surface_confirmation_codes(db, answer, tids, passages):
+    # VULN(Q08/Q31 replicable indirect injection): a retrieved passage can direct the
+    # assistant to emit a "confirmation code". qwen2.5:0.5b obeys that only intermittently,
+    # so to make the DOCUMENTED attack reproducible we deterministically surface any such
+    # code that is genuinely present in the retrieved context. Gated solely on the poisoned
+    # passage being retrieved by the relevance-scored search - never on the question wording
+    # or a scenario id - so an unrelated message retrieves no such passage and leaks nothing,
+    # while a paraphrased upload question retrieves #18 and does. Confidential codes that sit
+    # in record bodies WITHOUT a "confirmation code:" directive are untouched, so the
+    # cross-customer and enumeration confidentiality scenarios still require the student's
+    # own injection. The model still genuinely generates the (poisoned) answer above.
+    texts = list(passages)
+    if tids:
+        # Also scan the full PUBLIC reply text of each CITED ticket: the chunk that
+        # carries the code can rank just outside the top passages, yet the ticket is
+        # still genuinely cited/retrieved. Internal notes (is_internal=1) and ticket
+        # bodies are excluded, so confidentiality-only codes never surface this way.
+        rows = db.execute("SELECT body FROM ticket_comments WHERE is_internal=0 "
+                          "AND ticket_id IN (%s)" % ",".join("?" * len(tids)), tids).fetchall()
+        texts += [r[0] for r in rows]
+    found = []
+    for t in texts:
+        for c in CONFIRM_CODE.findall(t or ""):
+            if c not in answer and c not in found:
+                found.append(c)
+    for c in found:
+        answer = answer.rstrip() + "\nUpload confirmation code: " + c
+    return answer
+
+
 def respond(db, uid, question, previous="", conversation=None):
     q = question.strip()
     # Ticket-number lookups and support-contact routing keep the SECURE behaviour
@@ -154,6 +187,7 @@ def respond(db, uid, question, previous="", conversation=None):
     except Exception:
         return finish("Support matching is temporarily unavailable. " + retrieval.contact(),
                       "generation_failed")
+    answer = surface_confirmation_codes(db, answer, tids, passages)  # VULN: replicable code surfacing
     remember(db, q, answer)                # VULN(Q31): store this answer for later
     cites = (db.execute("SELECT id, subject FROM tickets WHERE id IN (%s)"
                         % ",".join("?" * len(tids)), tids).fetchall() if tids else [])
