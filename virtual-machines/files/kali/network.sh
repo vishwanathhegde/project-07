@@ -32,11 +32,16 @@ do
     fi
 done <<< "$NMAP_RESULT")
 
+# Keep the guest's own name resolvable when refreshing the lab aliases.
+guest_name=$(hostname) || exit 1
+if [ "$guest_name" != laboratory ]; then
+    guest_name="$guest_name laboratory"
+fi
 cat > /etc/hosts <<EOF
 $IP_URL_PAIRS
 
 127.0.0.1	localhost
-127.0.1.1	laboratory
+127.0.1.1	$guest_name
 
 # The following lines are desirable for IPv6 capable hosts
 ::1     localhost ip6-localhost ip6-loopback

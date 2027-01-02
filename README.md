@@ -20,7 +20,31 @@ Only setup and builds use the internet.
 1. `fetch-offline.sh` downloads the host tools and ISOs into `offline/`
    folders next to what uses them.
 2. The Kali build downloads its installer if `offline/iso/` lacks it, and fetches
-   packages. The release is pinned in `build-all.sh`. The WorkAdventure build caches Docker
+   packages. The installer skips a full rolling upgrade while Packer waits for SSH.
+   The ISO is pinned in `build-all.sh`. Additional packages still use the Kali mirror.
+   During a Kali build, `bash build-all.sh` reports elapsed time and host disk
+   usage every minute. Packer waits up to three hours for installation, reboot
+   and SSH. For slower hosts, set `PKR_VAR_kali_ssh_timeout=4h` before the command.
+   If disk usage stops changing, check the installer using the local VNC address
+   printed by Packer. A stalled installer can also indicate a mirror or network issue.
+   The script prints the path to a per-attempt milestone log. See the
+   [Kali SSH timeout investigation](KALI-BUILD-RCA.md) for interpretation.
+   Fresh Kali builds install XFCE and the VM services without requesting
+   `kali-linux-default`. After SSH connects, the provisioner installs Firefox,
+   terminal tools including curl and jq, Nmap for the network helper, and
+   desktop and networking dependencies. The installer ISO stays the same size.
+   During provisioning, APT retries failed downloads and reuses downloaded
+   archives within the attempt. If the configured mirror fails, the guest
+   checks DNS and tries [Kali's direct mirror](https://kali.download/kali/)
+   with temporary signed repository indexes. Python libraries come from APT.
+   Persistent DNS or repository errors stop the build. The guest's APT cache
+   does not survive deletion of an unsuccessful VM.
+   If the build failed without a usable image, retry with `bash build-all.sh build`.
+   To replace a working Kali image, wait for the session to finish and run
+   `REBUILD_KALI=1 bash build-all.sh build`. After startup, open a WorkAdventure
+   desk, verify Firefox opens Werkblick and run `command -v curl jq nmap`
+   in the Kali terminal. Check the guest-agent and connectivity results too.
+   The WorkAdventure build caches Docker
    images, npm packages, generated messages, translations and the iframe API
    under Docker and `~/.local/share/g07/`.
 3. The **target build** (inside `build-all.sh`) runs

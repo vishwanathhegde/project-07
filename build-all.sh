@@ -130,6 +130,37 @@ fetch_kali_iso() {
     mv "$iso.part" "$iso"
 }
 
+report_kali_progress() {
+    local disk=$1 log=$2 usage message
+    SECONDS=0
+    while sleep 60; do
+        if usage=$(du -h -- "$disk" 2>/dev/null); then
+            message="${usage%%[[:space:]]*} allocated on the host"
+        else
+            message="staging disk unavailable"
+        fi
+        echo "==> Kali: $((SECONDS / 60)) min elapsed, $message"
+        printf '%(%FT%T%z)T %s\n' -1 "$message" >> "$log"
+    done
+}
+
+# Keep only known milestones. Never persist raw provisioning output or credentials.
+record_kali_stages() {
+    local line stage
+    while IFS= read -r line || [[ -n $line ]]; do
+        printf '%s\n' "$line"
+        case "$line" in
+            *"Typing the boot commands"*) stage="Sending installer boot options" ;;
+            *"Waiting for SSH"*) stage="Waiting for SSH" ;;
+            *"Connected to SSH!"*) stage="SSH connected" ;;
+            *"Timeout waiting for SSH"*) stage="SSH timeout" ;;
+            *"Provisioning with shell script"*) stage="Running provisioner" ;;
+            *) continue ;;
+        esac
+        printf '%(%FT%T%z)T %s\n' -1 "$stage" >> "$1"
+    done
+}
+
 build_vms() {
     local target_iso=offline/iso/debian-13.8.0-amd64-netinst.iso
     local kali_iso="$PWD/offline/iso/$KALI_ISO_NAME"
@@ -175,13 +206,24 @@ build_vms() {
             [[ -d "$v" ]] && echo "NOTE: $v is left over from an interrupted build. You can delete it."
         done
         kali_stage=$(mktemp -d "$kali_dir/.packer-XXXXXXXX")
-        (cd virtual-machines && PKR_VAR_iso_url="$kali_iso" PKR_VAR_iso_checksum="$KALI_ISO_SHA256" \
+        local progress_log="$kali_stage/progress.log"
+        printf '%(%FT%T%z)T Kali %s build started\n' -1 "$KALI_RELEASE" > "$progress_log"
+        echo "==> Kali build milestones: $progress_log"
+        echo "==> SSH becomes available after installation and reboot. Disk usage is not a completion percentage."
+        (
+            report_kali_progress "$kali_stage/output/kali_base.qcow2" "$progress_log" 9>&- &
+            progress_pid=$!
+            trap 'kill "$progress_pid" 2>/dev/null || true' EXIT
+            cd virtual-machines || exit 1
+            PKR_VAR_iso_url="$kali_iso" PKR_VAR_iso_checksum="$KALI_ISO_SHA256" \
             PKR_VAR_ssh_password="$KALI_PASSWORD" PKR_VAR_output_directory="$kali_stage/output" \
-            packer build kali.pkr.hcl) || die "The Kali build failed. See the Packer messages above."
+            packer build kali.pkr.hcl 2>&1 | record_kali_stages "$progress_log"
+        ) || die "The Kali build failed. See Packer output above and $progress_log."
         v=$(image_gap "$kali_stage/output/kali_base.qcow2")
         [[ -z "$v" ]] || die "Kali build: $v"
         mv -f "$kali_stage"/output/* "$kali_dir/"
         echo "$KALI_RELEASE" > "$kali_dir/release.txt"
+        mv "$progress_log" "$kali_dir/last-success.log"
         rmdir "$kali_stage/output" "$kali_stage" || true
     fi
 }
@@ -297,6 +339,8 @@ if [[ "$mode" != room ]]; then
     bash network/portal-session.sh || echo "Warning: could not update cached portal session settings." >&2
     echo "==> Starting the ChromaDB ticket assistant"
     bash network/simple-rag.sh || die "Could not start the ticket assistant"
+    echo "==> Applying the attack-scenario vulnerability overlay"
+    bash network/apply-vulns.sh || die "Could not apply the vulnerability overlay"
     echo "==> Stripping Open WebUI to a chat-only box"
     bash target/provision/chat-only-ui.sh || echo "WARN: chat-only UI step failed; continuing"
     python3 -u "$g07/viewer.py" &

@@ -37,6 +37,12 @@ variable "output_directory" {
   default = "build-kali"
 }
 
+# Includes unattended installation and the first reboot on slower hosts.
+variable "kali_ssh_timeout" {
+  type    = string
+  default = "3h"
+}
+
 source "qemu" "kali" {
   iso_url          = var.iso_url
   iso_checksum     = var.iso_checksum
@@ -59,7 +65,7 @@ source "qemu" "kali" {
   http_port_max    = "9010"
   ssh_username     = "laboratory"
   ssh_password     = "${var.ssh_password}"
-  ssh_timeout      = "90m"
+  ssh_timeout      = var.kali_ssh_timeout
   host_port_min    = "2000"
   host_port_max    = "2010"
   vm_name          = "kali_base.qcow2"
@@ -70,7 +76,7 @@ source "qemu" "kali" {
   boot_wait        = "10s"
   headless         = "true"
   boot_command = [
-    "<down><tab>",
+    "<down><tab><wait> auto=true priority=critical ",
     "preseed/url=http://{{ .HTTPIP }}:{{ .HTTPPort }}/kali-preseed.cfg ",
     "language=en locale=de_DE.UTF-8 ",
     "country=DE keymap=de ",
@@ -94,12 +100,10 @@ build {
     destination = "/tmp/"
   }
 
-  # Set up automatic login
+  # SSH can answer before the guest is ready for persistent writes.
   provisioner "shell" {
-    execute_command = "echo 'packer' | sudo -S env {{ .Vars }} {{ .Path }}"
-    inline = [
-      "mv /tmp/lightdm.conf /etc/lightdm/lightdm.conf"
-    ]
+    execute_command = "sudo -n env {{ .Vars }} {{ .Path }}"
+    script          = "scripts/configure-lightdm.sh"
   }
 
   # SUASecLab networking
@@ -120,6 +124,7 @@ build {
     execute_command = "echo 'packer' | sudo -S env {{ .Vars }} {{ .Path }}"
     scripts = [
       # Set up main system
+      "scripts/install-kali-packages.sh",
       "scripts/autostart.sh",
       "scripts/fs_share.sh",
 

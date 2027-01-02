@@ -18,7 +18,7 @@ if id "laboratory" >/dev/null 2>&1; then
         resolution.desktop
 
     # Warning dialog
-    apt-get -y install zenity
+    command -v zenity >/dev/null || apt-get -y install zenity
     touch warning.desktop
     desktop-file-edit \
         --set-name="Show warning dialog" \

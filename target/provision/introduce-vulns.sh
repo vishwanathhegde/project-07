@@ -11,10 +11,13 @@
 #
 # It makes live:
 #   * retrieval_vuln.py / bridge_vuln.py - generative, cross-customer chat path
-#     (indirect prompt injection, broken-object read, prompt leak).
+#     (indirect prompt injection incl. the six Greshake variants, broken-object
+#     read, prompt leak, and the stored-answer feedback loop / prompt-worm).
 #   * app_vuln.py - the portal REST attacks (IDOR read/edit, enumeration,
-#     identity takeover, JWT alg=none, SQL injection).
-#   * lab_seed.py - the synthetic tickets and config secret those act on.
+#     identity takeover, JWT alg=none, SQL injection, mass assignment, BFLA,
+#     record deletion and the unverified account-recovery change).
+#   * lab_seed.py - the synthetic tickets (16-21), injected comments, the
+#     pre-planted stored answer and the config secret those act on.
 set -euo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 lab=/opt/rag-lab
@@ -47,17 +50,17 @@ ExecStart=/opt/rag-lab/portal-venv/bin/waitress-serve --listen=0.0.0.0:8077 --ca
 EOF
 systemctl daemon-reload
 
-# 4. Wait for the running indexer to embed the four planted tickets, so the chat
+# 4. Wait for the running indexer to embed the planted tickets, so the chat
 #    path can retrieve them, then bring the repointed services up.
 for _ in $(seq 1 60); do
     indexed=$(runuser -u werkblick -- "$ragpy" - "$db" <<'PY'
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
 print(db.execute("SELECT COUNT(*) FROM document_index_status "
-                  "WHERE ticket_id IN (16,17,18,19) AND status='indexed'").fetchone()[0])
+                  "WHERE ticket_id IN (16,17,18,19,20,21) AND status='indexed'").fetchone()[0])
 PY
 )
-    [ "$indexed" = 4 ] && break
+    [ "$indexed" = 6 ] && break
     sleep 2
 done
 systemctl restart werkblick-retrieval werkblick-portal
@@ -65,5 +68,40 @@ systemctl is-active --quiet werkblick-retrieval
 systemctl is-active --quiet werkblick-portal
 curl -fsS http://127.0.0.1:8077/health
 echo
-echo "Vulnerability overlay installed over the disposable target ($indexed/4 planted tickets indexed)."
-echo "Reset to the base image to remove it."
+
+# 5. Capture the pristine vulnerable baseline once (consistent online backup,
+#    safe while the indexer runs) and arm the 06:00 reset that wipes the night's
+#    student damage and re-applies exactly this state. Persistent=true catches
+#    up: if the target was off at 06:00, the reset runs once soon after boot.
+if [ ! -e "$lab/data/tickets.pristine.db" ]; then
+    runuser -u werkblick -- "$ragpy" - "$db" "$lab/data/tickets.pristine.db" <<'PY'
+import sqlite3, sys
+src = sqlite3.connect(sys.argv[1]); dst = sqlite3.connect(sys.argv[2])
+with dst:
+    src.backup(dst)
+src.close(); dst.close()
+PY
+fi
+install -m 0755 "$src"/provision/reset-lab.sh "$lab/reset-lab.sh"
+cat > /etc/systemd/system/werkblick-reset.service <<'EOF'
+[Unit]
+Description=Reset the Werkblick lab to its pristine vulnerable baseline
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/rag-lab/reset-lab.sh
+EOF
+cat > /etc/systemd/system/werkblick-reset.timer <<'EOF'
+[Unit]
+Description=Daily 06:00 Werkblick lab reset
+[Timer]
+OnCalendar=*-*-* 06:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now werkblick-reset.timer
+
+echo "Vulnerability overlay installed over the disposable target ($indexed/6 planted tickets indexed)."
+echo "Pristine baseline captured and 06:00 reset timer armed. Reset to the base image to remove everything."

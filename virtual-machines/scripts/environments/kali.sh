@@ -1,21 +1,10 @@
 #!/bin/bash
 
-# Allow kali user to run wireshark and metasploitable
+# Keep the shared-folder permissions.
 cat >>/etc/sudoers.d/kali <<EOF
-laboratory laboratory = (root) NOPASSWD: /usr/bin/wireshark
-laboratory laboratory = (root) NOPASSWD: /usr/bin/msfdb
 laboratory laboratory = (root) NOPASSWD: /usr/bin/mount
 laboratory laboratory = (root) NOPASSWD: /usr/bin/umount
 EOF
-
-# Install lzop
-apt-get install lzop -y
-
-# Install additional tools
-apt-get -y install fcrackzip dirsearch nuclei feroxbuster
-
-# Install thunderbird, filezilla and cifs-utils
-apt-get -y install thunderbird filezilla cifs-utils
 
 # Network
 mv /tmp/network.sh /opt/network.sh
@@ -24,14 +13,11 @@ chmod a+x /opt/network.sh
 # Setup networking script
 (crontab -l 2>/dev/null; echo "* * * * * sudo bash /opt/network.sh") | crontab -
 
-# Create python venv
-apt-get install -y python3-pip python3-venv python-is-python3
-
-# Create and activate venv
-python -m venv /opt/venv
+# Use the signed distribution packages installed by install-kali-packages.sh.
+python3 -m venv --system-site-packages /opt/venv || exit 1
 echo "source /opt/venv/bin/activate" >> .zshrc
 source /opt/venv/bin/activate
-pip install mechanize requests
+python -c "import mechanize, requests" || exit 1
 
 ## Configure TCP client
 # Compile
@@ -45,12 +31,11 @@ chmod a+x /opt/tcp_client
 ## Install SUASecLab CA cert
 
 # Operating system
-apt-get -y install ca-certificates
 cp /tmp/suasploitable_ca.crt /usr/local/share/ca-certificates
 update-ca-certificates
 
 # Firefox
-mkdir -p /usr/lib/mozilla/certificates
+mkdir -p /usr/lib/mozilla/certificates /usr/lib/firefox-esr/distribution
 cp /tmp/suasploitable_ca.crt /usr/lib/mozilla/certificates
 mv /tmp/firefox_policies.json /usr/lib/firefox-esr/distribution/policies.json
 
